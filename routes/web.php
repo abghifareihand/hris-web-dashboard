@@ -54,6 +54,16 @@ Route::get('/terms', fn () => redirect('/'))->name('terms');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
+    Route::post('/forgot-password/send-otp', [AuthController::class, 'sendForgotPasswordOtp'])
+        ->middleware('throttle:5,1,forgot_send')
+        ->name('password.send-otp');
+    Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyForgotPasswordOtp'])
+        ->middleware('throttle:10,1,forgot_verify')
+        ->name('password.verify-otp');
+    Route::post('/forgot-password/reset', [AuthController::class, 'resetForgotPassword'])
+        ->middleware('throttle:5,1,forgot_reset')
+        ->name('password.reset');
 });
 
 Route::middleware('auth')->group(function () {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\SendOtpMail;
 use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Company;
@@ -15,6 +16,9 @@ use App\Models\PayrollItem;
 use App\Models\Position;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class WebRbacTest extends TestCase
@@ -421,5 +425,61 @@ class WebRbacTest extends TestCase
         $this->assertEquals(75000, (int) $item->daily_allowance);
         $this->assertEquals(30000, (int) $item->late_penalty_amount);
         $this->assertEquals(645000, (int) $item->net_salary);
+    }
+
+    public function test_web_forgot_password_otp_flow_resets_password()
+    {
+        Mail::fake();
+
+        // 1. Guest can view forgot-password page
+        $this->get(route('password.request'))
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page->component('ForgotPassword'));
+
+        // 2. Rejects unknown email & admin email
+        $adminUser = User::factory()->create(['role' => 'admin', 'email' => 'superadmin@example.com']);
+        $this->post(route('password.send-otp'), ['email' => 'unknown@example.com'])
+            ->assertSessionHasErrors('email');
+        $this->post(route('password.send-otp'), ['email' => $adminUser->email])
+            ->assertSessionHasErrors('email');
+        Mail::assertNothingSent();
+
+        // 3. Sends OTP to registered owner email and stores in cache
+        $this->post(route('password.send-otp'), ['email' => $this->ownerUser->email])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $sentOtp = null;
+        Mail::assertSent(SendOtpMail::class, function (SendOtpMail $mail) use (&$sentOtp) {
+            $sentOtp = $mail->otp;
+            return $mail->hasTo($this->ownerUser->email) && $mail->type === 'reset_password';
+        });
+        $this->assertNotNull($sentOtp);
+        $this->assertSame(6, strlen($sentOtp));
+
+        // 4. Rejects wrong OTP, accepts valid OTP
+        $this->post(route('password.verify-otp'), [
+            'email' => $this->ownerUser->email,
+            'otp' => '000000',
+        ])->assertSessionHasErrors('otp');
+
+        $this->post(route('password.verify-otp'), [
+            'email' => $this->ownerUser->email,
+            'otp' => $sentOtp,
+        ])->assertSessionHasNoErrors();
+
+        // 5. Resets password, forgets OTP, redirects to login with flash
+        $this->post(route('password.reset'), [
+            'email' => $this->ownerUser->email,
+            'otp' => $sentOtp,
+            'password' => 'NewSecret123',
+            'password_confirmation' => 'NewSecret123',
+        ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success');
+
+        $this->ownerUser->refresh();
+        $this->assertTrue(Hash::check('NewSecret123', $this->ownerUser->password));
+        $this->assertNull(Cache::get('otp_reset_password_' . strtolower($this->ownerUser->email)));
     }
 }

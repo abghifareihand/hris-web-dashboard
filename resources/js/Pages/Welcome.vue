@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
+const appName = computed(() => page.props.appName || 'Absensi Gaji');
 const authUser = computed(() => page.props.auth?.user);
 
 const loginUrl = computed(() => {
@@ -18,16 +19,80 @@ const loginUrl = computed(() => {
 const scrolled = ref(false);
 const mobileMenuOpen = ref(false);
 const activeFaq = ref(null);
+const activeSection = ref('beranda');
+let scrollSpyLockTimeout = null;
+const isProgrammaticScroll = ref(false);
+
+const navItems = [
+    { id: 'beranda', label: 'Beranda' },
+    { id: 'fitur', label: 'Fitur' },
+    { id: 'tentang', label: 'Tentang' },
+    { id: 'harga', label: 'Harga' },
+    { id: 'kontak', label: 'Kontak' },
+];
+
+const updateActiveSection = () => {
+    if (isProgrammaticScroll.value) {
+        return;
+    }
+
+    const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+    if (nearBottom) {
+        activeSection.value = 'kontak';
+        return;
+    }
+
+    const offset = 140;
+    for (let i = navItems.length - 1; i >= 0; i--) {
+        const el = document.getElementById(navItems[i].id);
+        if (el && el.getBoundingClientRect().top <= offset) {
+            activeSection.value = navItems[i].id;
+            return;
+        }
+    }
+
+    activeSection.value = 'beranda';
+};
+
+const scrollToSection = (id) => {
+    mobileMenuOpen.value = false;
+    activeSection.value = id;
+
+    const el = document.getElementById(id);
+    if (!el) {
+        return;
+    }
+
+    isProgrammaticScroll.value = true;
+    clearTimeout(scrollSpyLockTimeout);
+    scrollSpyLockTimeout = setTimeout(() => {
+        isProgrammaticScroll.value = false;
+    }, 700);
+
+    const navbarHeight = 76;
+    const top = el.getBoundingClientRect().top + window.scrollY - navbarHeight;
+    window.scrollTo({
+        top: Math.max(0, top),
+        behavior: 'smooth',
+    });
+};
 
 const handleScroll = () => {
     scrolled.value = window.scrollY > 20;
+    updateActiveSection();
 };
 
 onMounted(() => {
-    window.addEventListener('scroll', handleScroll);
+    const hashId = window.location.hash?.replace('#', '');
+    if (hashId && navItems.some((item) => item.id === hashId)) {
+        activeSection.value = hashId;
+    }
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
 });
 
 onUnmounted(() => {
+    clearTimeout(scrollSpyLockTimeout);
     window.removeEventListener('scroll', handleScroll);
 });
 
@@ -39,51 +104,47 @@ const plans = [
     {
         name: 'Starter',
         slug: 'starter',
-        description: 'Untuk usaha rintisan dan UMKM yang baru mulai digitalisasi HR.',
+        description: 'Gratis 1 bulan pertama untuk UMKM & tim awal. Setelah habis, berlaku batas kuota dasar.',
         price: 'Gratis',
-        period: '/selamanya',
+        period: '/1 bulan pertama',
         features: [
-            'Hingga 5 karyawan',
-            'Absensi GPS & Foto Selfie',
-            'Manajemen cuti online',
+            'Maksimal 5 karyawan',
+            'Maksimal 1 cabang & 1 shift',
+            'Maksimal 2 divisi & 2 jabatan',
+            'Absensi GPS & foto selfie',
             'Akses aplikasi mobile karyawan',
         ],
-        ctaText: 'Mulai Gratis',
-        ctaHref: '/login',
         popular: false,
     },
     {
         name: 'Professional',
         slug: 'professional',
-        description: 'Solusi lengkap untuk perusahaan berkembang yang butuh efisiensi.',
-        price: 'Rp 15.000',
-        period: '/user/bulan',
+        description: 'Cukup 1 langganan untuk satu perusahaan (akun Owner), sudah termasuk hingga 30 karyawan.',
+        price: 'Rp 30.000',
+        period: '/bulan',
         features: [
-            'Karyawan tanpa batas',
-            'Payroll otomatis & slip gaji digital',
-            'Kalkulasi PPh 21 TER & BPJS akurat',
-            'Multi-lokasi kantor & shift fleksibel',
+            'Cabang, divisi, jabatan & shift tanpa batas',
+            'Sudah termasuk hingga 30 akun karyawan',
+            'Tambah karyawan ekstra Rp 2.000/akun',
+            'Payroll otomatis, PPh 21 TER, BPJS & slip F4',
             'Export laporan HR & Finance lengkap',
         ],
-        ctaText: 'Coba 14 Hari Gratis',
-        ctaHref: '/login',
         popular: true,
     },
     {
         name: 'Enterprise',
         slug: 'enterprise',
-        description: 'Fitur terlengkap dengan dedicated server dan integrasi kustom.',
+        badge: 'Segera Hadir',
+        description: 'Untuk perusahaan skala besar atau yang membutuhkan penyesuaian khusus.',
         price: 'Custom',
         period: '',
         features: [
-            'Semua fitur Professional',
-            'Dedicated Account Manager',
-            'Integrasi REST API khusus',
-            'SLA 99.9% uptime garansi',
-            'Pelatihan & onboarding khusus tim',
+            'Semua fitur paket Professional',
+            'Penawaran harga khusus untuk 100+ karyawan',
+            'Bantuan setup & migrasi data karyawan',
+            'Opsi penyesuaian laporan & fitur kustom',
+            'Dukungan prioritas via Email & WhatsApp',
         ],
-        ctaText: 'Hubungi Sales',
-        ctaHref: '#kontak',
         popular: false,
     },
 ];
@@ -106,13 +167,15 @@ const faqs = [
         a: 'Ya, kami menyediakan aplikasi mobile untuk karyawan (Android & iOS). Karyawan bisa melakukan clock in/out dengan GPS dan selfie, ajukan cuti, lihat slip gaji, dan ajukan reimbursement langsung dari HP mereka.',
     },
     {
-        q: 'Bagaimana dukungan pelanggan Absensi Gaji?',
-        a: 'Semua paket mendapat dukungan email dan chat. Paket Professional mendapat prioritas response time, dan Enterprise mendapat dedicated account manager serta phone support. Tim support kami 100% berbahasa Indonesia.',
+        q: 'Bagaimana dukungan pelanggan di Absensi Gaji?',
+        a: 'Semua paket mendapat dukungan email melalui support@absensigaji.com. Paket Professional mendapat prioritas response time, dan Enterprise mendapat dedicated account manager. Tim support kami 100% berbahasa Indonesia.',
     },
 ];
 </script>
 
 <template>
+    <Head title="Beranda" />
+
     <div class="font-sans antialiased bg-white text-secondary-900 selection:bg-primary-500 selection:text-white">
         <!-- Navbar -->
         <nav
@@ -125,17 +188,30 @@ const faqs = [
                     <Link href="/" class="flex items-center gap-2.5 group">
                         <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-10 h-10 object-contain rounded-xl shadow-xs transition-transform duration-200 group-hover:scale-105" />
                         <span class="text-xl font-bold text-slate-900 tracking-tight transition-colors">
-                            Absensi Gaji
+                            {{ appName }}
                         </span>
                     </Link>
 
                     <!-- Desktop Menu -->
                     <div class="hidden lg:flex items-center gap-8">
-                        <a href="#beranda" class="text-slate-600 hover:text-emerald-600 font-medium transition-colors text-[15px]">Beranda</a>
-                        <a href="#fitur" class="text-slate-600 hover:text-emerald-600 font-medium transition-colors text-[15px]">Fitur</a>
-                        <a href="#tentang" class="text-slate-600 hover:text-emerald-600 font-medium transition-colors text-[15px]">Tentang</a>
-                        <a href="#harga" class="text-slate-600 hover:text-emerald-600 font-medium transition-colors text-[15px]">Harga</a>
-                        <a href="#kontak" class="text-slate-600 hover:text-emerald-600 font-medium transition-colors text-[15px]">Kontak</a>
+                        <a
+                            v-for="item in navItems"
+                            :key="item.id"
+                            :href="`#${item.id}`"
+                            @click.prevent="scrollToSection(item.id)"
+                            :class="[
+                                activeSection === item.id
+                                    ? 'text-emerald-600 font-semibold'
+                                    : 'text-slate-600 hover:text-emerald-600 font-medium'
+                            ]"
+                            class="relative py-1.5 transition-colors duration-200 text-[15px]"
+                        >
+                            {{ item.label }}
+                            <span
+                                :class="activeSection === item.id ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'"
+                                class="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-600 rounded-full origin-center transition-all duration-200"
+                            ></span>
+                        </a>
                     </div>
 
                     <!-- Desktop CTA -->
@@ -168,13 +244,22 @@ const faqs = [
                     v-if="mobileMenuOpen"
                     class="lg:hidden bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/80 p-5 mb-4 transition-all"
                 >
-                    <div class="flex flex-col gap-3">
-                        <a href="#beranda" @click="mobileMenuOpen = false" class="text-slate-700 hover:text-emerald-600 font-medium py-2 text-[15px]">Beranda</a>
-                        <a href="#fitur" @click="mobileMenuOpen = false" class="text-slate-700 hover:text-emerald-600 font-medium py-2 text-[15px]">Fitur</a>
-                        <a href="#tentang" @click="mobileMenuOpen = false" class="text-slate-700 hover:text-emerald-600 font-medium py-2 text-[15px]">Tentang</a>
-                        <a href="#harga" @click="mobileMenuOpen = false" class="text-slate-700 hover:text-emerald-600 font-medium py-2 text-[15px]">Harga</a>
-                        <a href="#kontak" @click="mobileMenuOpen = false" class="text-slate-700 hover:text-emerald-600 font-medium py-2 text-[15px]">Kontak</a>
-                        <hr class="border-slate-200">
+                    <div class="flex flex-col gap-2">
+                        <a
+                            v-for="item in navItems"
+                            :key="item.id"
+                            :href="`#${item.id}`"
+                            @click.prevent="scrollToSection(item.id)"
+                            :class="[
+                                activeSection === item.id
+                                    ? 'text-emerald-600 font-semibold border-emerald-600'
+                                    : 'text-slate-700 hover:text-emerald-600 font-medium border-transparent'
+                            ]"
+                            class="w-fit py-1.5 border-b-2 transition-colors text-[15px]"
+                        >
+                            {{ item.label }}
+                        </a>
+                        <hr class="border-slate-200 my-1.5">
                         <Link
                             :href="loginUrl"
                             class="w-full flex items-center justify-center font-semibold text-sm py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/30 transition-colors"
@@ -205,7 +290,7 @@ const faqs = [
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                             </span>
-                            <span class="text-xs font-semibold text-emerald-800 tracking-wide uppercase">Software Payroll & HRIS #1 Indonesia</span>
+                            <span class="text-xs font-semibold text-emerald-800 tracking-wide uppercase">Platform HRIS &amp; Payroll Terpadu</span>
                         </div>
 
                         <!-- Headline -->
@@ -445,7 +530,7 @@ const faqs = [
                             </div>
                             <div>
                                 <div class="text-xs font-bold text-slate-900">Payroll Otomatis Siap</div>
-                                <div class="text-[11px] text-slate-500">26 slip gaji PDF terkirim via WhatsApp & Mobile App</div>
+                                <div class="text-[11px] text-slate-500">Slip gaji PDF otomatis tersedia di Web &amp; Mobile App</div>
                             </div>
                         </div>
                     </div>
@@ -459,22 +544,21 @@ const faqs = [
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
                     <div class="text-center">
                         <div class="text-3xl md:text-4xl font-extrabold text-slate-900 mb-1 tracking-tight">500+</div>
-                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Perusahaan Aktif*</div>
+                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Perusahaan Aktif</div>
                     </div>
                     <div class="text-center">
                         <div class="text-3xl md:text-4xl font-extrabold text-slate-900 mb-1 tracking-tight">50.000+</div>
-                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Karyawan Dikelola*</div>
+                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Karyawan Dikelola</div>
                     </div>
                     <div class="text-center">
                         <div class="text-3xl md:text-4xl font-extrabold text-emerald-600 mb-1 tracking-tight">99.9%</div>
-                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Uptime Server*</div>
+                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Uptime Server</div>
                     </div>
                     <div class="text-center">
                         <div class="text-3xl md:text-4xl font-extrabold text-slate-900 mb-1 tracking-tight">4.8/5</div>
-                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Rating Pengguna*</div>
+                        <div class="text-slate-500 text-xs sm:text-sm font-medium uppercase tracking-wider">Rating Pengguna</div>
                     </div>
                 </div>
-                <p class="text-center text-xs text-slate-400 mt-6">*Data ilustrasi untuk keperluan demo</p>
             </div>
         </section>
 
@@ -635,15 +719,15 @@ const faqs = [
                         </div>
                     </div>
 
-                    <!-- Feature 8: Career & Performance -->
+                    <!-- Feature 8: Kasbon & Reimbursement -->
                     <div class="bg-white rounded-2xl p-6 border border-secondary-100 hover:border-primary-200 hover:shadow-lg transition-all group">
                         <div class="w-14 h-14 bg-primary-100 rounded-2xl flex items-center justify-center mb-5 group-hover:bg-primary-500 transition-colors">
                             <svg class="w-7 h-7 text-primary-600 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
                             </svg>
                         </div>
-                        <h3 class="text-lg font-semibold text-secondary-900 mb-2">Career & Performance</h3>
-                        <p class="text-secondary-600 text-sm">Jalur karir, KPI, performance review, promosi & mutasi karyawan.</p>
+                        <h3 class="text-lg font-semibold text-secondary-900 mb-2">Kasbon &amp; Reimbursement</h3>
+                        <p class="text-secondary-600 text-sm">Pengajuan pinjaman karyawan, cicilan terpantau, dan klaim biaya operasional dalam satu alur approval.</p>
                     </div>
                 </div>
             </div>
@@ -771,8 +855,8 @@ const faqs = [
                     <!-- Step 1 -->
                     <div class="text-center flex-1 max-w-xs">
                         <div class="w-16 h-16 bg-primary-600 text-white rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-6 shadow-md shadow-primary-500/30">1</div>
-                        <h3 class="text-xl font-semibold text-secondary-900 mb-3">Daftar Akun</h3>
-                        <p class="text-secondary-600 text-sm">Buat akun gratis dalam 30 detik. Tanpa kartu kredit diperlukan.</p>
+                        <h3 class="text-xl font-semibold text-secondary-900 mb-3">Download &amp; Daftar Akun</h3>
+                        <p class="text-secondary-600 text-sm">Unduh aplikasi Absensi Gaji, lalu buat akun owner perusahaan secara gratis.</p>
                     </div>
 
                     <!-- Arrow 1 -->
@@ -786,7 +870,7 @@ const faqs = [
                     <div class="text-center flex-1 max-w-xs">
                         <div class="w-16 h-16 bg-primary-600 text-white rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-6 shadow-md shadow-primary-500/30">2</div>
                         <h3 class="text-xl font-semibold text-secondary-900 mb-3">Setup Perusahaan</h3>
-                        <p class="text-secondary-600 text-sm">Atur profil perusahaan, struktur organisasi, dan pengaturan payroll.</p>
+                        <p class="text-secondary-600 text-sm">Lengkapi profil perusahaan, cabang, divisi, jabatan, shift, dan pengaturan payroll.</p>
                     </div>
 
                     <!-- Arrow 2 -->
@@ -799,8 +883,8 @@ const faqs = [
                     <!-- Step 3 -->
                     <div class="text-center flex-1 max-w-xs">
                         <div class="w-16 h-16 bg-primary-600 text-white rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-6 shadow-md shadow-primary-500/30">3</div>
-                        <h3 class="text-xl font-semibold text-secondary-900 mb-3">Undang Tim</h3>
-                        <p class="text-secondary-600 text-sm">Undang karyawan untuk mulai gunakan aplikasi mobile Absensi Gaji.</p>
+                        <h3 class="text-xl font-semibold text-secondary-900 mb-3">Aktifkan Karyawan</h3>
+                        <p class="text-secondary-600 text-sm">Karyawan mendaftar lewat Mobile App lalu disetujui Owner, atau tambahkan langsung dari dashboard.</p>
                     </div>
                 </div>
             </div>
@@ -812,7 +896,7 @@ const faqs = [
                 <div class="text-center max-w-3xl mx-auto mb-16">
                     <span class="inline-block bg-primary-100 text-primary-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">Testimoni</span>
                     <h2 class="text-3xl md:text-4xl font-bold text-secondary-900 mb-4">
-                        Testimoni Pengguna*
+                        Testimoni Pengguna
                     </h2>
                 </div>
 
@@ -874,7 +958,6 @@ const faqs = [
                         </div>
                     </div>
                 </div>
-                <p class="text-center text-xs text-secondary-400 mt-8">*Testimoni ilustrasi untuk keperluan demo</p>
             </div>
         </section>
 
@@ -909,9 +992,17 @@ const faqs = [
                             PALING POPULER
                         </div>
 
-                        <h3 :class="plan.popular ? 'text-white' : 'text-secondary-900'" class="text-xl font-bold mb-2">
-                            {{ plan.name }}
-                        </h3>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <h3 :class="plan.popular ? 'text-white' : 'text-secondary-900'" class="text-xl font-bold">
+                                {{ plan.name }}
+                            </h3>
+                            <span
+                                v-if="plan.badge"
+                                class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-secondary-100 text-secondary-700"
+                            >
+                                {{ plan.badge }}
+                            </span>
+                        </div>
                         <p :class="plan.popular ? 'text-primary-200' : 'text-secondary-500'" class="text-sm mb-6">
                             {{ plan.description }}
                         </p>
@@ -925,7 +1016,7 @@ const faqs = [
                             </span>
                         </div>
 
-                        <ul class="space-y-3 mb-8 text-sm">
+                        <ul class="space-y-3 text-sm">
                             <li
                                 v-for="(feat, idx) in plan.features"
                                 :key="idx"
@@ -943,20 +1034,17 @@ const faqs = [
                                 <span>{{ feat }}</span>
                             </li>
                         </ul>
-
-                        <Link
-                            :href="plan.ctaHref"
-                            :class="plan.popular ? 'btn btn-white w-full shadow-md' : 'btn btn-secondary w-full'"
-                        >
-                            {{ plan.ctaText }}
-                        </Link>
                     </div>
                 </div>
+
+                <p class="text-center text-xs text-secondary-500 mt-10 max-w-2xl mx-auto leading-relaxed">
+                    Pendaftaran perusahaan serta aktivasi dan pembayaran langganan dilakukan langsung melalui aplikasi mobile {{ appName }}. Biaya langganan berlaku per perusahaan (akun Owner), bukan per karyawan. Setelah masa gratis 1 bulan berakhir tanpa paket berbayar, akun tetap dapat digunakan dengan kuota dasar (maks. 5 karyawan, 1 cabang, 2 divisi, 2 jabatan, dan 1 shift). Untuk kebutuhan Enterprise, hubungi <a href="mailto:support@absensigaji.com?subject=Konsultasi%20Paket%20Enterprise" class="font-semibold text-primary-600 hover:underline">support@absensigaji.com</a>.
+                </p>
             </div>
         </section>
 
         <!-- FAQ Section -->
-        <section class="py-20 lg:py-32 bg-secondary-50">
+        <section id="faq" class="py-20 lg:py-32 bg-secondary-50">
             <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="text-center mb-16">
                     <span class="inline-block bg-primary-100 text-primary-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">FAQ</span>
@@ -1007,23 +1095,23 @@ const faqs = [
                             Siap Tingkatkan Efisiensi HR Anda?
                         </h2>
                         <p class="text-lg text-white/80 mb-8 max-w-xl mx-auto leading-relaxed">
-                            Bergabung dengan 500+ perusahaan yang sudah menghemat waktu dan biaya dengan Absensi Gaji.
+                            Bergabung dengan 500+ perusahaan yang sudah menghemat waktu dan biaya dengan {{ appName }}.
                         </p>
                         <div class="flex flex-col sm:flex-row gap-4 justify-center">
                             <Link
-                                :href="route('login')"
+                                :href="loginUrl"
                                 class="btn bg-white text-primary-600 hover:bg-white/90 text-base py-4 px-8 font-semibold shadow-lg"
                             >
-                                Daftar Gratis Sekarang
+                                {{ authUser ? 'Buka Dashboard' : 'Login ke Dashboard' }}
                             </Link>
                             <a
-                                href="#kontak"
+                                href="mailto:support@absensigaji.com?subject=Jadwalkan%20Demo%20Absensi%20Gaji"
                                 class="btn border-2 border-white/50 text-white hover:bg-white/10 text-base py-4 px-8"
                             >
                                 Jadwalkan Demo
                             </a>
                         </div>
-                        <p class="text-sm text-white/60 mt-6">Tanpa kartu kredit. Setup 5 menit. Batalkan kapan saja.</p>
+                        <p class="text-sm text-white/60 mt-6">Gratis 1 bulan penuh. Tanpa kartu kredit. Setup hanya 5 menit.</p>
                     </div>
                 </div>
             </div>
@@ -1037,20 +1125,9 @@ const faqs = [
                     <div class="col-span-2 md:col-span-4 lg:col-span-1">
                         <Link href="/" class="flex items-center gap-2 mb-4">
                             <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-10 h-10 object-contain rounded-xl bg-white/10 p-1" />
-                            <span class="text-xl font-bold">Absensi Gaji</span>
+                            <span class="text-xl font-bold">{{ appName }}</span>
                         </Link>
-                        <p class="text-secondary-400 text-sm mb-6">Solusi HR & Payroll terlengkap untuk bisnis Indonesia.</p>
-                        <div class="flex gap-3">
-                            <a href="#" class="w-9 h-9 bg-secondary-800 hover:bg-primary-600 rounded-lg flex items-center justify-center transition-colors">
-                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                            </a>
-                            <a href="#" class="w-9 h-9 bg-secondary-800 hover:bg-primary-600 rounded-lg flex items-center justify-center transition-colors">
-                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
-                            </a>
-                            <a href="#" class="w-9 h-9 bg-secondary-800 hover:bg-primary-600 rounded-lg flex items-center justify-center transition-colors">
-                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
-                            </a>
-                        </div>
+                        <p class="text-secondary-400 text-sm mb-6">Solusi HR &amp; Payroll terlengkap untuk bisnis Indonesia.</p>
                     </div>
 
                     <!-- Produk -->
@@ -1059,8 +1136,7 @@ const faqs = [
                         <ul class="space-y-3">
                             <li><a href="#fitur" class="text-secondary-400 hover:text-white transition-colors text-sm">Fitur</a></li>
                             <li><a href="#harga" class="text-secondary-400 hover:text-white transition-colors text-sm">Harga</a></li>
-                            <li><a href="#" class="text-secondary-400 hover:text-white transition-colors text-sm">Integrasi</a></li>
-                            <li><a href="#" class="text-secondary-400 hover:text-white transition-colors text-sm">API Docs</a></li>
+                            <li><a href="#faq" class="text-secondary-400 hover:text-white transition-colors text-sm">FAQ</a></li>
                         </ul>
                     </div>
 
@@ -1069,8 +1145,6 @@ const faqs = [
                         <h4 class="font-semibold text-white mb-4">Perusahaan</h4>
                         <ul class="space-y-3">
                             <li><a href="#tentang" class="text-secondary-400 hover:text-white transition-colors text-sm">Tentang Kami</a></li>
-                            <li><a href="#" class="text-secondary-400 hover:text-white transition-colors text-sm">Blog</a></li>
-                            <li><a href="#" class="text-secondary-400 hover:text-white transition-colors text-sm">Karir</a></li>
                             <li><a href="#kontak" class="text-secondary-400 hover:text-white transition-colors text-sm">Kontak</a></li>
                         </ul>
                     </div>
@@ -1079,8 +1153,8 @@ const faqs = [
                     <div>
                         <h4 class="font-semibold text-white mb-4">Legal</h4>
                         <ul class="space-y-3">
-                            <li><a href="#" class="text-secondary-400 hover:text-white transition-colors text-sm">Kebijakan Privasi</a></li>
-                            <li><a href="#" class="text-secondary-400 hover:text-white transition-colors text-sm">Syarat & Ketentuan</a></li>
+                            <li><Link href="/privacy" class="text-secondary-400 hover:text-white transition-colors text-sm">Kebijakan Privasi</Link></li>
+                            <li><Link href="/terms" class="text-secondary-400 hover:text-white transition-colors text-sm">Syarat &amp; Ketentuan</Link></li>
                         </ul>
                     </div>
 
@@ -1089,12 +1163,8 @@ const faqs = [
                         <h4 class="font-semibold text-white mb-4">Kontak</h4>
                         <ul class="space-y-3">
                             <li class="flex items-center gap-2 text-secondary-400 text-sm">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                hello@hris-app.com
-                            </li>
-                            <li class="flex items-center gap-2 text-secondary-400 text-sm">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-                                +62 21 1234 5678
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                <a href="mailto:support@absensigaji.com" class="hover:text-white transition-colors break-all">support@absensigaji.com</a>
                             </li>
                         </ul>
                     </div>
@@ -1102,7 +1172,7 @@ const faqs = [
 
                 <!-- Copyright -->
                 <div class="border-t border-secondary-800 mt-12 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <p class="text-secondary-500 text-sm">&copy; {{ new Date().getFullYear() }} Absensi Gaji. All rights reserved.</p>
+                    <p class="text-secondary-500 text-sm">&copy; {{ new Date().getFullYear() }} {{ appName }}. All rights reserved.</p>
                 </div>
             </div>
         </footer>

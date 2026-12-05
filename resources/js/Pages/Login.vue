@@ -10,6 +10,12 @@ const demoTab = ref('company');
 const passwordInput = ref(null);
 const isShaking = ref(false);
 const dismissedError = ref(false);
+const dismissedSuccess = ref(false);
+
+const successFlashMessage = computed(() => {
+    if (dismissedSuccess.value) return '';
+    return page.props.flash?.success || '';
+});
 
 const hasLoginError = computed(() => {
     if (dismissedError.value) return false;
@@ -58,7 +64,7 @@ const setCredentials = (email, password) => {
 </script>
 
 <template>
-    <Head title="Masuk" />
+    <Head title="Login" />
 
     <div class="min-h-screen flex font-sans antialiased text-secondary-900 bg-white">
         <!-- Left Panel - Branding -->
@@ -87,10 +93,10 @@ const setCredentials = (email, password) => {
                     <div class="max-w-md">
                         <!-- Badge -->
                         <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-4 py-2 mb-6 border border-white/10">
-                            <svg class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 20 20">
+                            <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                             </svg>
-                            <span class="text-white/90 text-sm font-medium">Platform HR #1 di Indonesia</span>
+                            <span class="text-white/90 text-sm font-medium">Platform HRIS &amp; Payroll Terpadu</span>
                         </div>
 
                         <!-- Headline -->
@@ -98,51 +104,50 @@ const setCredentials = (email, password) => {
                             Selamat Datang<br>Kembali!
                         </h1>
                         <p class="text-primary-100 text-lg mb-10 leading-relaxed">
-                            Kelola payroll dan HR perusahaan Anda dengan mudah, aman, dan efisien.
+                            Kelola absensi, jadwal kerja, dan penggajian perusahaan dalam satu sistem terpadu.
                         </p>
 
                         <!-- Stats Grid -->
-                        <div class="grid grid-cols-3 gap-4 mb-2">
+                        <div class="grid grid-cols-3 gap-4 mb-8">
                             <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
                                 <div class="text-3xl font-bold text-white mb-1">500+</div>
-                                <div class="text-primary-200 text-sm">Perusahaan*</div>
+                                <div class="text-primary-200 text-sm">Perusahaan</div>
                             </div>
                             <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
                                 <div class="text-3xl font-bold text-white mb-1">50K+</div>
-                                <div class="text-primary-200 text-sm">Karyawan*</div>
+                                <div class="text-primary-200 text-sm">Karyawan</div>
                             </div>
                             <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
                                 <div class="text-3xl font-bold text-white mb-1">99%</div>
-                                <div class="text-primary-200 text-sm">Uptime*</div>
+                                <div class="text-primary-200 text-sm">Uptime</div>
                             </div>
                         </div>
-                        <p class="text-primary-200 text-xs text-center mb-8">*Data ilustrasi</p>
 
                         <!-- Features List -->
                         <div class="space-y-4">
                             <div class="flex items-center gap-4">
                                 <div class="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center flex-shrink-0 border border-white/10">
-                                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                     </svg>
                                 </div>
-                                <span class="text-white font-medium">Dashboard real-time & analytics</span>
+                                <span class="text-white font-medium">Pantau absensi &amp; laporan real-time</span>
                             </div>
                             <div class="flex items-center gap-4">
                                 <div class="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center flex-shrink-0 border border-white/10">
-                                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                     </svg>
                                 </div>
-                                <span class="text-white font-medium">Payroll otomatis dengan PPh 21 & BPJS</span>
+                                <span class="text-white font-medium">Hitung gaji, PPh 21, &amp; BPJS otomatis</span>
                             </div>
                             <div class="flex items-center gap-4">
                                 <div class="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center flex-shrink-0 border border-white/10">
-                                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                     </svg>
                                 </div>
-                                <span class="text-white font-medium">Mobile app untuk karyawan</span>
+                                <span class="text-white font-medium">Aplikasi mobile untuk karyawan &amp; owner</span>
                             </div>
                         </div>
                     </div>
@@ -163,8 +168,34 @@ const setCredentials = (email, password) => {
 
                 <!-- Header -->
                 <div class="text-center mb-8">
-                    <h2 class="text-2xl lg:text-3xl font-bold text-secondary-900 mb-2">Masuk ke Akun Anda</h2>
+                    <h2 class="text-2xl lg:text-3xl font-bold text-secondary-900 mb-2">Login ke Akun Anda</h2>
                     <p class="text-secondary-500">Masukkan email dan password untuk melanjutkan</p>
+                </div>
+
+                <!-- Success Flash Alert -->
+                <div
+                    v-if="successFlashMessage"
+                    class="mb-5 px-3.5 py-2.5 bg-emerald-50/90 border border-emerald-200/80 rounded-xl text-emerald-800 text-xs shadow-xs flex items-center gap-2.5"
+                    role="status"
+                >
+                    <div class="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                    <p class="flex-1 min-w-0 font-medium leading-snug text-emerald-800">
+                        {{ successFlashMessage }}
+                    </p>
+                    <button
+                        type="button"
+                        @click="dismissedSuccess = true"
+                        class="p-1 -mr-1 text-emerald-500 hover:text-emerald-700 hover:bg-emerald-100/80 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Tutup Pesan"
+                    >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
                 </div>
 
                 <!-- Error Alert if any (Refined & Compact) -->
@@ -230,7 +261,7 @@ const setCredentials = (email, password) => {
                                         : 'border-secondary-300 focus:border-primary-500 focus:ring-primary-500 bg-white'
                                 ]"
                                 style="padding-left: 3rem;"
-                                placeholder="Masukkan Email"
+                                placeholder="Masukkan email Anda"
                             />
                         </div>
                     </div>
@@ -258,7 +289,7 @@ const setCredentials = (email, password) => {
                                         : 'border-secondary-300 focus:border-primary-500 focus:ring-primary-500 bg-white'
                                 ]"
                                 style="padding-left: 3rem; padding-right: 3rem;"
-                                placeholder="Masukkan Password"
+                                placeholder="Masukkan password Anda"
                             />
                             <button
                                 type="button"
@@ -286,7 +317,7 @@ const setCredentials = (email, password) => {
                             />
                             <span class="text-sm text-secondary-600">Ingat saya</span>
                         </label>
-                        <a href="#" class="text-sm text-primary-600 hover:text-primary-700 font-medium">Lupa password?</a>
+                        <Link :href="route('password.request')" class="text-sm text-primary-600 hover:text-primary-700 font-medium">Lupa password?</Link>
                     </div>
 
                     <!-- Submit -->
