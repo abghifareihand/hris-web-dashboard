@@ -3,6 +3,7 @@ import { ref, computed, nextTick } from 'vue';
 import { Head, useForm, Link, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
+const appName = computed(() => page.props.appName || 'Absensi Gaji');
 
 const showPassword = ref(false);
 const demoTab = ref('company');
@@ -77,7 +78,7 @@ const setCredentials = (email, password) => {
                 <div>
                     <Link href="/" class="flex items-center gap-3">
                         <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-12 h-12 object-contain rounded-xl bg-white/20 backdrop-blur-sm p-1 shadow" />
-                        <span class="text-2xl font-bold text-white tracking-tight">Absensi Gaji</span>
+                        <span class="text-2xl font-bold text-white tracking-tight">{{ appName }}</span>
                     </Link>
                 </div>
 
@@ -156,7 +157,7 @@ const setCredentials = (email, password) => {
                 <div class="lg:hidden mb-8 text-center">
                     <Link href="/" class="inline-flex items-center gap-2">
                         <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-10 h-10 object-contain rounded-xl shadow-xs" />
-                        <span class="text-xl font-bold text-secondary-900">HRIS Web App</span>
+                        <span class="text-xl font-bold text-secondary-900">{{ appName }}</span>
                     </Link>
                 </div>
 
@@ -229,7 +230,7 @@ const setCredentials = (email, password) => {
                                         : 'border-secondary-300 focus:border-primary-500 focus:ring-primary-500 bg-white'
                                 ]"
                                 style="padding-left: 3rem;"
-                                placeholder="nama@perusahaan.com"
+                                placeholder="Masukkan Email"
                             />
                         </div>
                     </div>
@@ -257,7 +258,7 @@ const setCredentials = (email, password) => {
                                         : 'border-secondary-300 focus:border-primary-500 focus:ring-primary-500 bg-white'
                                 ]"
                                 style="padding-left: 3rem; padding-right: 3rem;"
-                                placeholder="Masukkan password"
+                                placeholder="Masukkan Password"
                             />
                             <button
                                 type="button"
@@ -304,93 +305,6 @@ const setCredentials = (email, password) => {
                         {{ form.processing ? 'Memproses...' : 'Login' }}
                     </button>
                 </form>
-
-                <!-- ===== DEMO ACCOUNTS (REMOVE IN PRODUCTION) ===== -->
-                <div class="mt-6 p-4 border border-primary-200 bg-primary-50/30 rounded-xl">
-                    <div class="flex items-center gap-2 mb-4 text-primary-700 font-medium">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                        </svg>
-                        <span>Pilih Portal untuk Demo</span>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 mb-4">
-                        <button
-                            type="button"
-                            @click="demoTab = 'company'"
-                            :class="demoTab === 'company' ? 'bg-primary-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'"
-                            class="py-2 px-4 rounded-lg text-sm font-medium transition-colors"
-                        >
-                            Company
-                        </button>
-                        <button
-                            type="button"
-                            @click="demoTab = 'employee'"
-                            :class="demoTab === 'employee' ? 'bg-primary-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'"
-                            class="py-2 px-4 rounded-lg text-sm font-medium transition-colors"
-                        >
-                            Employee
-                        </button>
-                    </div>
-
-                    <div v-show="demoTab === 'company'" class="space-y-2">
-                        <button
-                            type="button"
-                            @click="setCredentials('hrd@goysmedia.com', 'password123')"
-                            class="w-full flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg hover:border-primary-400 hover:shadow-sm transition-all text-left"
-                        >
-                            <div>
-                                <p class="font-medium text-slate-800 text-sm">HR / Owner (Goys)</p>
-                                <p class="text-xs text-slate-500">hrd@goysmedia.com</p>
-                            </div>
-                            <span class="text-xs font-semibold px-2 py-1 bg-primary-100 text-primary-700 rounded-md">Owner</span>
-                        </button>
-                        <button
-                            type="button"
-                            @click="setCredentials('hrd@adrproject.com', 'password123')"
-                            class="w-full flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg hover:border-primary-400 hover:shadow-sm transition-all text-left"
-                        >
-                            <div>
-                                <p class="font-medium text-slate-800 text-sm">HR / Owner (ADR)</p>
-                                <p class="text-xs text-slate-500">hrd@adrproject.com</p>
-                            </div>
-                            <span class="text-xs font-semibold px-2 py-1 bg-primary-100 text-primary-700 rounded-md">Owner</span>
-                        </button>
-                    </div>
-
-                    <div v-show="demoTab === 'employee'" class="space-y-2">
-                        <button
-                            type="button"
-                            @click="setCredentials('johndoe@goysmedia.com', 'password123')"
-                            class="w-full flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg hover:border-primary-400 hover:shadow-sm transition-all text-left"
-                        >
-                            <div>
-                                <div class="font-semibold text-secondary-900 text-sm">Karyawan (John Doe)</div>
-                                <div class="text-xs text-secondary-500">johndoe@goysmedia.com</div>
-                            </div>
-                            <svg class="w-5 h-5 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                            </svg>
-                        </button>
-                        <button
-                            type="button"
-                            @click="setCredentials('budi@adrproject.com', 'password123')"
-                            class="w-full flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg hover:border-primary-400 hover:shadow-sm transition-all text-left"
-                        >
-                            <div>
-                                <div class="font-semibold text-secondary-900 text-sm">Karyawan (Budi Santoso)</div>
-                                <div class="text-xs text-secondary-500">budi@adrproject.com</div>
-                            </div>
-                            <svg class="w-5 h-5 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                            </svg>
-                        </button>
-                    </div>
-                    <div class="mt-4 text-center">
-                        <span class="text-xs text-slate-500">Password untuk semua akun: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono">password123</code></span>
-                    </div>
-                </div>
-                <!-- ===== END DEMO ACCOUNTS ===== -->
             </div>
         </div>
     </div>
