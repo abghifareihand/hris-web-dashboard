@@ -8,6 +8,8 @@ use App\Models\Division;
 use App\Models\Employee;
 use App\Models\LeaveCategory;
 use App\Models\LeaveRequest;
+use App\Models\Payroll;
+use App\Models\PayrollItem;
 use App\Models\Position;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -370,5 +372,61 @@ class ApiRbacTest extends TestCase
             'notes' => 'Diskusi proposal',
         ]);
         $response->assertStatus(201);
+    }
+
+    public function test_payroll_api_exposes_half_day_deduction_breakdown()
+    {
+        $this->positionManager->update([
+            'permissions' => array_merge($this->positionManager->permissions, [
+                'payslips' => ['view' => true, 'create' => false, 'edit' => false, 'delete' => false],
+            ]),
+        ]);
+        $this->staffUser->unsetRelation('employee');
+
+        $payroll = Payroll::create([
+            'company_id' => $this->company->id,
+            'code' => 'PAY-HALF-001',
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-07',
+            'status' => 'paid',
+            'total_employees' => 1,
+            'total_amount' => 875000,
+        ]);
+
+        $payrollItem = PayrollItem::create([
+            'payroll_id' => $payroll->id,
+            'employee_id' => $this->staffEmp->id,
+            'basic_salary' => 1000000,
+            'half_day_count' => 1,
+            'half_day_deduction_amount' => 125000,
+            'total_earnings' => 1000000,
+            'total_deductions' => 125000,
+            'net_salary' => 875000,
+        ]);
+
+        // 1. Owner batch list & bulk download + detail slip API
+        Sanctum::actingAs($this->ownerUser);
+        $listResponse = $this->getJson('/api/owner/payrolls');
+        $listResponse->assertStatus(200);
+        $this->assertStringEndsWith(
+            "/api/owner/payrolls/{$payroll->id}/download",
+            (string) $listResponse->json('data.0.download_url')
+        );
+
+        $bulkPdfResponse = $this->get("/api/owner/payrolls/{$payroll->id}/download");
+        $bulkPdfResponse->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', (string) $bulkPdfResponse->headers->get('Content-Type'));
+
+        $ownerResponse = $this->getJson("/api/owner/payrolls/{$payroll->id}/items/{$payrollItem->id}");
+        $ownerResponse->assertStatus(200)
+            ->assertJsonPath('data.deductions.half_day_count', 1)
+            ->assertJsonPath('data.deductions.half_day_deduction_amount', 125000);
+
+        // 2. Employee payslips API
+        Sanctum::actingAs($this->staffUser);
+        $empResponse = $this->getJson('/api/employee/payrolls');
+        $empResponse->assertStatus(200)
+            ->assertJsonPath('data.0.deductions.half_day_count', 1)
+            ->assertJsonPath('data.0.deductions.half_day_deduction_amount', 125000);
     }
 }

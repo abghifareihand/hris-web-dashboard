@@ -290,7 +290,7 @@
                     @if ($item->late_penalty_amount > 0)
                         @php $hasPotongan = true; @endphp
                         <tr>
-                            <td>Denda Keterlambatan</td>
+                            <td>Potongan Telat / Pulang Cepat</td>
                             <td class="text-right">- {{ number_format($item->late_penalty_amount, 0, ',', '.') }}</td>
                         </tr>
                     @endif
@@ -299,6 +299,13 @@
                         <tr>
                             <td>Potongan Ketidakhadiran (Alpha)</td>
                             <td class="text-right">- {{ number_format($item->alpha_penalty_amount, 0, ',', '.') }}</td>
+                        </tr>
+                    @endif
+                    @if (($item->half_day_deduction_amount ?? 0) > 0)
+                        @php $hasPotongan = true; @endphp
+                        <tr>
+                            <td>Potongan Setengah Hari ({{ $item->half_day_count ?? 1 }}x)</td>
+                            <td class="text-right">- {{ number_format($item->half_day_deduction_amount, 0, ',', '.') }}</td>
                         </tr>
                     @endif
                     @if ($item->other_deductions > 0)

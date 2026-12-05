@@ -23,7 +23,10 @@ class PayrollSettingController extends Controller
                 'monthly_working_days' => 25,
                 'weekly_working_days' => 6,
                 'is_late_penalty_active' => true,
-                'late_penalty_target' => 'daily_allowance',
+                'late_penalty_target' => 'salary_deduction',
+                'is_half_day_enabled' => false,
+                'half_day_threshold_percent' => 50,
+                'half_day_allowance_mode' => 'half',
             ]
         );
 
@@ -45,6 +48,9 @@ class PayrollSettingController extends Controller
             'weekly_working_days' => 'required|integer|min:1|max:7',
             'is_late_penalty_active' => 'required|boolean',
             'late_penalty_target' => 'required|in:daily_allowance,salary_deduction',
+            'is_half_day_enabled' => 'required|boolean',
+            'half_day_threshold_percent' => 'required|integer|min:10|max:80',
+            'half_day_allowance_mode' => 'required|in:half,zero,full',
             'notes' => 'nullable|string|max:500',
         ]);
 

@@ -77,7 +77,26 @@ const formatPublishedDate = (dateStr) => {
     <div class="w-full space-y-6">
         <!-- Top Banner Header (Style matching Employees/Show.vue) -->
         <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div class="flex items-center gap-4 sm:gap-5 min-w-0">
+            <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <Link
+                    :href="route('owner.announcements.index')"
+                    class="group inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50 shadow-xs transition-all shrink-0"
+                    title="Kembali ke Daftar Pengumuman"
+                >
+                    <svg
+                        class="w-5 h-5 transition-transform duration-200 group-hover:-translate-x-0.5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M10 19l-7-7m0 0l7-7m-7 7h18"
+                        />
+                    </svg>
+                </Link>
                 <!-- Megaphone Icon with soft ring -->
                 <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold text-2xl flex items-center justify-center shrink-0 shadow-xs ring-4 ring-emerald-50">
                     <svg class="w-7 h-7 sm:w-8 sm:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -114,11 +133,6 @@ const formatPublishedDate = (dateStr) => {
 
             <!-- Action Buttons -->
             <div class="flex items-center gap-2.5 shrink-0">
-                <Link :href="route('owner.announcements.index')">
-                    <Button variant="secondary">
-                        Kembali
-                    </Button>
-                </Link>
                 <Link v-if="$can('company_announcements', 'edit')" :href="route('owner.announcements.edit', announcement.id)">
                     <Button variant="primary">
                         <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

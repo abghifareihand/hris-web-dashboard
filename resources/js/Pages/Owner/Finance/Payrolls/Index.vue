@@ -21,6 +21,10 @@ const props = defineProps({
     stats: Object,
     filters: Object,
     readiness: Object,
+    payrollSetting: {
+        type: Object,
+        default: () => ({ is_late_penalty_active: true, late_penalty_target: 'salary_deduction' }),
+    },
 })
 
 const filters = reactive({
@@ -614,8 +618,24 @@ const formatCurrency = (val) => {
                     <svg class="w-5 h-5 text-primary-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <div class="text-xs text-primary-800 leading-relaxed">
-                        Sistem akan mengkalkulasi jam kerja, absensi, denda keterlambatan/alpha, lembur yang disetujui, klaim reimbursement, cicilan pinjaman kasbon, serta BPJS dan PPh 21 secara otomatis.
+                    <div class="text-xs text-primary-800 leading-relaxed space-y-1 flex-1">
+                        <div>
+                            Sistem akan mengkalkulasi jam kerja, absensi, denda keterlambatan/alpha, lembur yang disetujui, klaim reimbursement, cicilan pinjaman kasbon, serta BPJS dan PPh 21 secara otomatis.
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-primary-200/60">
+                            <span>
+                                Acuan denda telat aktif:
+                                <strong v-if="payrollSetting?.is_late_penalty_active === false">Dinonaktifkan</strong>
+                                <strong v-else-if="payrollSetting?.late_penalty_target === 'daily_allowance'">Potong Tunjangan Harian</strong>
+                                <strong v-else>Tarif Karyawan (Flat / Prorate)</strong>
+                            </span>
+                            <Link
+                                :href="route('owner.finance.payrolls.settings.index')"
+                                class="font-semibold text-primary-700 hover:text-primary-900 underline"
+                            >
+                                Ubah Kebijakan &rarr;
+                            </Link>
+                        </div>
                     </div>
                 </div>
 

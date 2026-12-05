@@ -185,9 +185,9 @@ const executeDelete = () => {
                             v-model="filters.timezone"
                             :options="[
                                 { value: '', label: 'Semua Zona Waktu' },
-                                { value: 'Asia/Jakarta', label: 'WIB (Asia/Jakarta)' },
-                                { value: 'Asia/Makassar', label: 'WITA (Asia/Makassar)' },
-                                { value: 'Asia/Jayapura', label: 'WIT (Asia/Jayapura)' },
+                                { value: 'WIB', label: 'WIB' },
+                                { value: 'WITA', label: 'WITA' },
+                                { value: 'WIT', label: 'WIT' },
                             ]"
                             @change="onFilterChange"
                         />

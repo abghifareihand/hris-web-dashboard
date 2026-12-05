@@ -25,6 +25,15 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    payrollSetting: {
+        type: Object,
+        default: () => ({
+            monthly_working_days: 25,
+            weekly_working_days: 6,
+            is_late_penalty_active: true,
+            late_penalty_target: "salary_deduction",
+        }),
+    },
 });
 
 const showPassword = ref(false);
@@ -105,12 +114,22 @@ const lateFlatRate = computed(() => {
     return Number(form.late_penalty_nominal || 0);
 });
 
+const alphaWorkingDays = computed(() => {
+    if (form.payroll_cycle === "weekly") {
+        return Number(props.payrollSetting?.weekly_working_days || 6);
+    }
+    if (form.payroll_cycle === "daily") {
+        return 1;
+    }
+    return Number(props.payrollSetting?.monthly_working_days || 25);
+});
+
 const alphaProrateSalary = computed(() => {
     return Number(form.basic_salary || 0);
 });
 
 const alphaProratePerDay = computed(() => {
-    return Math.round(alphaProrateSalary.value / 30);
+    return Math.round(alphaProrateSalary.value / alphaWorkingDays.value);
 });
 
 const alphaFlatRate = computed(() => {
@@ -652,6 +671,28 @@ const submit = () => {
                                 </div>
                             </div>
 
+                            <!-- Info jika kebijakan perusahaan menonaktifkan denda atau memakai Tunjangan Harian -->
+                            <div
+                                v-if="payrollSetting?.is_late_penalty_active === false || payrollSetting?.late_penalty_target === 'daily_allowance'"
+                                class="p-3 bg-sky-50/80 border border-sky-200/80 rounded-xl flex items-start justify-between gap-3"
+                            >
+                                <p class="text-xs text-sky-900 leading-relaxed">
+                                    <span class="font-bold">Info Kebijakan Perusahaan:</span>
+                                    <template v-if="payrollSetting?.is_late_penalty_active === false">
+                                        Denda keterlambatan saat ini sedang <strong>Dinonaktifkan</strong> di Pengaturan Penggajian.
+                                    </template>
+                                    <template v-else>
+                                        Kebijakan penggajian saat ini menggunakan acuan <strong>Potong Tunjangan Harian</strong>, sehingga pengaturan Flat/Prorate di bawah ini tidak dipakai sampai diubah ke <strong>Potong Total Slip Gaji</strong>.
+                                    </template>
+                                </p>
+                                <Link
+                                    :href="route('owner.finance.payrolls.settings.index')"
+                                    class="text-[11px] font-bold text-sky-700 hover:text-sky-900 underline shrink-0 whitespace-nowrap"
+                                >
+                                    Pengaturan &rarr;
+                                </Link>
+                            </div>
+
                             <!-- Pilihan Tipe: Hitung per Jam vs By Nominal -->
                             <div class="space-y-2.5">
                                 <!-- Option 1: Hitung per Jam (Proporsional) -->
@@ -804,7 +845,15 @@ const submit = () => {
                                                 Denda dihitung berdasarkan gaji pokok dibagi jumlah hari kerja.
                                             </p>
                                             <p class="text-[11px] text-slate-400 mt-1">
-                                                Contoh: gaji pokok Rp 3.000.000 / 30 hari = Rp 100.000 per 1 hari alpha.
+                                                <template v-if="form.payroll_cycle === 'weekly'">
+                                                    Contoh (Mingguan): gaji pokok Rp {{ formatRupiah(alphaWorkingDays * 100000) }} / {{ alphaWorkingDays }} hari = Rp 100.000 per 1 hari alpha.
+                                                </template>
+                                                <template v-else-if="form.payroll_cycle === 'daily'">
+                                                    Untuk karyawan harian (No Work No Pay), hari tidak masuk otomatis tidak dibayar.
+                                                </template>
+                                                <template v-else>
+                                                    Contoh (Bulanan): gaji pokok Rp {{ formatRupiah(alphaWorkingDays * 100000) }} / {{ alphaWorkingDays }} hari = Rp 100.000 per 1 hari alpha.
+                                                </template>
                                             </p>
                                         </div>
                                         <div
@@ -1009,7 +1058,7 @@ const submit = () => {
                                     </span>
                                 </div>
                                 <p class="text-xs text-slate-600">
-                                    Gaji pokok = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaProrateSalary) }}</span> (30 hari):
+                                    Gaji pokok = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaProrateSalary) }}</span> ({{ alphaWorkingDays }} hari kerja):
                                 </p>
                                 <ul class="text-xs text-slate-600 space-y-1 pl-3.5 list-disc marker:text-slate-400">
                                     <li>Potongan/hari = Rp {{ formatRupiah(alphaProratePerDay) }}</li>

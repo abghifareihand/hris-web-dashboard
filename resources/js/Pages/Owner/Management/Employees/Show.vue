@@ -14,6 +14,15 @@ const props = defineProps({
         type: Object,
         required: true,
     },
+    payrollSetting: {
+        type: Object,
+        default: () => ({
+            monthly_working_days: 25,
+            weekly_working_days: 6,
+            is_late_penalty_active: true,
+            late_penalty_target: "salary_deduction",
+        }),
+    },
 });
 
 const formatCurrency = (val) => {
@@ -42,10 +51,23 @@ const perMinuteLateCut = computed(() => {
     return Math.round(nominal / 60);
 });
 
+const alphaWorkingDays = computed(() => {
+    if (props.employee.payroll_cycle === "weekly") {
+        return Number(props.payrollSetting?.weekly_working_days || 6);
+    }
+    if (props.employee.payroll_cycle === "daily") {
+        return 1;
+    }
+    return Number(props.payrollSetting?.monthly_working_days || 25);
+});
+
 const perDayAlphaCut = computed(() => {
     if (props.employee.alpha_penalty_type === "prorate") {
+        if (props.employee.payroll_cycle === "daily") {
+            return 0;
+        }
         const salary = Number(props.employee.basic_salary || 0);
-        return Math.round(salary / 30);
+        return Math.round(salary / alphaWorkingDays.value);
     }
     return Number(props.employee.alpha_penalty_nominal || 0);
 });
@@ -349,7 +371,13 @@ const perDayAlphaCut = computed(() => {
                                 </div>
 
                                 <div class="text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                                    <template v-if="employee.late_penalty_type === 'flat'">
+                                    <template v-if="payrollSetting?.is_late_penalty_active === false">
+                                        <span class="text-amber-700 font-medium">Kebijakan perusahaan saat ini menonaktifkan denda keterlambatan.</span>
+                                    </template>
+                                    <template v-else-if="payrollSetting?.late_penalty_target === 'daily_allowance'">
+                                        <span class="text-sky-700 font-medium">Kebijakan aktif: Potong Tunjangan Harian (mengikuti nominal Tunjangan Harian).</span>
+                                    </template>
+                                    <template v-else-if="employee.late_penalty_type === 'flat'">
                                         Dikenakan sekali flat per shift kerja yang terlambat.
                                     </template>
                                     <template v-else>
@@ -377,12 +405,21 @@ const perDayAlphaCut = computed(() => {
                                         {{ employee.alpha_penalty_type === 'flat' ? 'By Nominal (Flat)' : 'Prorate Gaji Pokok' }}
                                     </span>
                                     <span class="font-mono font-bold text-slate-900">
-                                        {{ employee.alpha_penalty_type === 'flat' ? formatCurrency(employee.alpha_penalty_nominal) : 'Gaji / 30 hari' }}
+                                        {{
+                                            employee.alpha_penalty_type === 'flat'
+                                                ? formatCurrency(employee.alpha_penalty_nominal)
+                                                : (employee.payroll_cycle === 'daily' ? 'No Work No Pay' : `Gaji / ${alphaWorkingDays} hari`)
+                                        }}
                                     </span>
                                 </div>
 
                                 <div class="text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                                    Potongan <span class="font-semibold text-slate-800">Rp {{ new Intl.NumberFormat("id-ID").format(perDayAlphaCut) }}</span> per 1 hari tidak masuk kerja.
+                                    <template v-if="employee.alpha_penalty_type === 'prorate' && employee.payroll_cycle === 'daily'">
+                                        Karyawan harian tidak menerima upah pada hari tidak masuk kerja.
+                                    </template>
+                                    <template v-else>
+                                        Potongan <span class="font-semibold text-slate-800">Rp {{ new Intl.NumberFormat("id-ID").format(perDayAlphaCut) }}</span> per 1 hari tidak masuk kerja.
+                                    </template>
                                 </div>
                             </div>
                         </div>

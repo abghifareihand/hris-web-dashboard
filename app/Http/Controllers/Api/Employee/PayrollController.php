@@ -89,6 +89,8 @@ class PayrollController extends Controller
                 'deductions' => [
                     'late_penalty_amount' => (int) $item->late_penalty_amount,
                     'alpha_penalty_amount' => (int) $item->alpha_penalty_amount,
+                    'half_day_count' => (int) ($item->half_day_count ?? 0),
+                    'half_day_deduction_amount' => (int) ($item->half_day_deduction_amount ?? 0),
                     'total_penalty' => (int) $item->total_penalty,
                     'pph21_amount' => (int) $item->pph21_amount,
                     'bpjs_kesehatan_employee' => (int) $item->bpjs_kesehatan_employee,
@@ -137,6 +139,7 @@ class PayrollController extends Controller
             'employee.division',
             'employee.company',
             'reimbursements',
+            'loanInstallment.loan',
         ])
         ->where('id', $id)
         ->where('employee_id', $employee->id)
@@ -146,11 +149,7 @@ class PayrollController extends Controller
         // Inject single item so the template renders this specific slip
         $payroll->setRelation('items', collect([$item]));
 
-        $bpjsTk = $company->bpjsKetenagakerjaan()->firstOrCreate(['company_id' => $company->id]);
-        $bpjsKes = $company->bpjsKesehatan()->firstOrCreate(['company_id' => $company->id]);
-
-        $pdf = Pdf::loadView('pdf.payroll-slip', compact('payroll', 'company', 'bpjsTk', 'bpjsKes'));
-        $pdf->setPaper('a4', 'portrait');
+        $pdf = app(\App\Services\PayrollSlipPdfService::class)->build($payroll, $company, true);
 
         $fileName = 'Slip-Gaji-' . Str::slug($employee->name) . '-' . $payroll->code . '.pdf';
         return $pdf->stream($fileName);

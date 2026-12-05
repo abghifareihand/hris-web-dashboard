@@ -251,6 +251,9 @@ class SettingController extends Controller
             'weekly_working_days' => 'required|integer|min:1|max:7',
             'is_late_penalty_active' => 'nullable|boolean',
             'late_penalty_target' => 'nullable|in:daily_allowance,salary_deduction',
+            'is_half_day_enabled' => 'nullable|boolean',
+            'half_day_threshold_percent' => 'nullable|integer|min:10|max:80',
+            'half_day_allowance_mode' => 'nullable|in:half,zero,full',
             'notes' => 'nullable|string|max:500',
         ], [
             'default_payroll_cycle.required' => 'Siklus periode penggajian default wajib dipilih.',
@@ -277,7 +280,10 @@ class SettingController extends Controller
                 'monthly_working_days' => (int) $request->monthly_working_days,
                 'weekly_working_days' => (int) $request->weekly_working_days,
                 'is_late_penalty_active' => $request->has('is_late_penalty_active') ? $request->boolean('is_late_penalty_active') : true,
-                'late_penalty_target' => $request->input('late_penalty_target', 'daily_allowance'),
+                'late_penalty_target' => $request->input('late_penalty_target', 'salary_deduction'),
+                'is_half_day_enabled' => $request->has('is_half_day_enabled') ? $request->boolean('is_half_day_enabled') : false,
+                'half_day_threshold_percent' => (int) $request->input('half_day_threshold_percent', 50),
+                'half_day_allowance_mode' => $request->input('half_day_allowance_mode', 'half'),
                 'notes' => $request->notes,
             ]
         );
@@ -339,7 +345,10 @@ class SettingController extends Controller
                 'monthly_working_days' => 25,
                 'weekly_working_days' => 6,
                 'is_late_penalty_active' => true,
-                'late_penalty_target' => 'daily_allowance',
+                'late_penalty_target' => 'salary_deduction',
+                'is_half_day_enabled' => false,
+                'half_day_threshold_percent' => 50,
+                'half_day_allowance_mode' => 'half',
                 'notes' => null,
             ]
         );
@@ -432,10 +441,13 @@ class SettingController extends Controller
             'monthly_working_days' => (int) ($setting->monthly_working_days ?? 25),
             'weekly_working_days' => (int) ($setting->weekly_working_days ?? 6),
             'is_late_penalty_active' => (bool) ($setting->is_late_penalty_active ?? true),
-            'late_penalty_target' => $setting->late_penalty_target ?? 'daily_allowance',
-            'late_penalty_target_label' => ($setting->late_penalty_target === 'salary_deduction')
-                ? 'Potong Total Slip Gaji'
-                : 'Potong Tunjangan Harian',
+            'late_penalty_target' => $setting->late_penalty_target ?? 'salary_deduction',
+            'late_penalty_target_label' => ($setting->late_penalty_target === 'daily_allowance')
+                ? 'Potong Tunjangan Harian'
+                : 'Potong Total Slip Gaji',
+            'is_half_day_enabled' => (bool) ($setting->is_half_day_enabled ?? false),
+            'half_day_threshold_percent' => (int) ($setting->half_day_threshold_percent ?? 50),
+            'half_day_allowance_mode' => $setting->half_day_allowance_mode ?? 'half',
             'notes' => $setting->notes,
             'created_at' => Carbon::parse($setting->created_at ?? now())->format('Y-m-d H:i:s'),
             'updated_at' => Carbon::parse($setting->updated_at ?? $setting->created_at ?? now())->format('Y-m-d H:i:s'),

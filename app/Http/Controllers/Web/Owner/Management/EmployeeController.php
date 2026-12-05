@@ -87,11 +87,18 @@ class EmployeeController extends Controller
         $branches = $this->getAllowedBranches($company->id);
         $divisions = $this->getAllowedDivisions($company->id);
         $positions = $company->positions()->orderBy('name')->get(['id', 'name']);
+        $payrollSetting = $company->payrollSetting()->first(['monthly_working_days', 'weekly_working_days', 'is_late_penalty_active', 'late_penalty_target']) ?? [
+            'monthly_working_days' => 25,
+            'weekly_working_days' => 6,
+            'is_late_penalty_active' => true,
+            'late_penalty_target' => 'salary_deduction',
+        ];
 
         return Inertia::render('Owner/Management/Employees/Create', [
             'branches' => $branches,
             'divisions' => $divisions,
             'positions' => $positions,
+            'payrollSetting' => $payrollSetting,
         ]);
     }
 
@@ -235,9 +242,16 @@ class EmployeeController extends Controller
         }
 
         $employee->load(['branch', 'division', 'position', 'user']);
+        $payrollSetting = $company->payrollSetting()->first(['monthly_working_days', 'weekly_working_days', 'is_late_penalty_active', 'late_penalty_target']) ?? [
+            'monthly_working_days' => 25,
+            'weekly_working_days' => 6,
+            'is_late_penalty_active' => true,
+            'late_penalty_target' => 'salary_deduction',
+        ];
 
         return Inertia::render('Owner/Management/Employees/Show', [
             'employee' => $employee,
+            'payrollSetting' => $payrollSetting,
         ]);
     }
 
@@ -254,12 +268,19 @@ class EmployeeController extends Controller
         $branches = $this->getAllowedBranches($company->id);
         $divisions = $this->getAllowedDivisions($company->id);
         $positions = $company->positions()->orderBy('name')->get(['id', 'name']);
+        $payrollSetting = $company->payrollSetting()->first(['monthly_working_days', 'weekly_working_days', 'is_late_penalty_active', 'late_penalty_target']) ?? [
+            'monthly_working_days' => 25,
+            'weekly_working_days' => 6,
+            'is_late_penalty_active' => true,
+            'late_penalty_target' => 'salary_deduction',
+        ];
 
         return Inertia::render('Owner/Management/Employees/Edit', [
             'employee' => $employee,
             'branches' => $branches,
             'divisions' => $divisions,
             'positions' => $positions,
+            'payrollSetting' => $payrollSetting,
         ]);
     }
 

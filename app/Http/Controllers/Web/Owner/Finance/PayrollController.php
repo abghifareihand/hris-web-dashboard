@@ -144,12 +144,18 @@ class PayrollController extends Controller
             ])->values(),
         ];
 
+        $payrollSetting = $company->payrollSetting()->first(['is_late_penalty_active', 'late_penalty_target']) ?? [
+            'is_late_penalty_active' => true,
+            'late_penalty_target' => 'salary_deduction',
+        ];
+
         return Inertia::render('Owner/Finance/Payrolls/Index', [
             'payrolls' => $payrolls,
             'branches' => $branches,
             'divisions' => $divisions,
             'stats' => $stats,
             'readiness' => $readiness,
+            'payrollSetting' => $payrollSetting,
             'filters' => $request->only(['search', 'start_date', 'end_date', 'branch_id', 'division_id', 'status']),
         ]);
     }
@@ -323,15 +329,22 @@ class PayrollController extends Controller
                     'monthly_working_days' => 25,
                     'weekly_working_days' => 6,
                     'is_late_penalty_active' => true,
-                    'late_penalty_target' => 'daily_allowance',
+                    'late_penalty_target' => 'salary_deduction',
+                    'is_half_day_enabled' => false,
+                    'half_day_threshold_percent' => 50,
+                    'half_day_allowance_mode' => 'half',
                 ]
             );
 
             $monthlyWorkingDays = (int) ($payrollSetting->monthly_working_days ?: 25);
             $weeklyWorkingDays = (int) ($payrollSetting->weekly_working_days ?: 6);
+            $isHalfDayEnabled = (bool) ($payrollSetting->is_half_day_enabled ?? false);
+            $halfDayThresholdPercent = (int) ($payrollSetting->half_day_threshold_percent ?: 50);
+            $halfDayAllowanceMode = $payrollSetting->half_day_allowance_mode ?? 'half';
 
             foreach ($employees as $emp) {
-                $attendances = Attendance::where('employee_id', $emp->id)
+                $attendances = Attendance::with('shift:id,clock_in,clock_out')
+                    ->where('employee_id', $emp->id)
                     ->whereBetween('date', [$request->start_date, $request->end_date])
                     ->get();
 
@@ -358,7 +371,8 @@ class PayrollController extends Controller
                 }
                 $leaveDates = array_unique($leaveDates);
 
-                $scheduledWorkSchedules = WorkSchedule::where('employee_id', $emp->id)
+                $scheduledWorkSchedules = WorkSchedule::with('shift:id,clock_in,clock_out')
+                    ->where('employee_id', $emp->id)
                     ->where('is_day_off', false)
                     ->whereBetween('date', [$request->start_date, $request->end_date])
                     ->get();
@@ -375,81 +389,127 @@ class PayrollController extends Controller
 
                 $explicitAlphaDays = $attendances->where('attendance_status', 'alpha')->count();
                 $alphaDays = max($autoAlphaDays, $explicitAlphaDays);
-                
-                $presentDays = $attendances->whereNotIn('attendance_status', ['alpha', 'leave'])->count();
-                $lateDays = $attendances->whereNotIn('attendance_status', ['alpha', 'leave'])->where('late_minutes', '>', 0)->count();
+
+                $workedAttendances = $attendances->whereNotIn('attendance_status', ['alpha', 'leave']);
+                $presentDays = $workedAttendances->count();
+
+                $scheduleByDate = $scheduledWorkSchedules->keyBy(fn ($ws) => Carbon::parse($ws->date)->format('Y-m-d'));
+                $halfDayCount = 0;
+                $halfDayViolationCount = 0;
+                $lateDays = 0;
+                $violationDays = 0;
+                $totalLateMinutes = 0;
+                $totalEarlyLeavingMinutes = 0;
+
+                foreach ($workedAttendances as $att) {
+                    $attDate = Carbon::parse($att->date)->format('Y-m-d');
+                    $isHalfDay = $isHalfDayEnabled && $this->isHalfDayAttendance($att, $scheduleByDate->get($attDate), $halfDayThresholdPercent);
+                    $lateMins = (int) ($att->late_minutes ?? 0);
+                    $isLate = $lateMins > 0 || $att->attendance_status === 'late';
+                    // Pengaman anti-dobel: jika hari sudah dihitung 1/2 hari, menit pulang cepat tidak didenda lagi
+                    $earlyMins = $isHalfDay ? 0 : (int) ($att->early_leaving_minutes ?? 0);
+                    $isEarlyLeaving = $earlyMins > 0;
+
+                    if ($isHalfDay) {
+                        $halfDayCount++;
+                    }
+                    if ($isLate) {
+                        $lateDays++;
+                    }
+                    if ($isLate || $isEarlyLeaving) {
+                        $violationDays++;
+                        if ($isHalfDay) {
+                            $halfDayViolationCount++;
+                        }
+                    }
+
+                    $totalLateMinutes += $lateMins;
+                    $totalEarlyLeavingMinutes += $earlyMins;
+                }
+
+                $fullPresentDays = max(0, $presentDays - $halfDayCount);
+                $fullDayViolationCount = max(0, $violationDays - $halfDayViolationCount);
                 $onTimeDays = max(0, $presentDays - $lateDays);
-                $totalLateMinutes = $attendances->sum('late_minutes');
+                $totalViolationMinutes = $totalLateMinutes + $totalEarlyLeavingMinutes;
+
+                $dailyAllowanceRate = (float) ($emp->daily_allowance ?? 0);
+                $halfDayAllowanceRate = match ($halfDayAllowanceMode) {
+                    'zero' => 0.0,
+                    'full' => $dailyAllowanceRate,
+                    default => $dailyAllowanceRate * 0.5,
+                };
+                $totalDailyAllowance = round(($fullPresentDays * $dailyAllowanceRate) + ($halfDayCount * $halfDayAllowanceRate));
 
                 $isLatePenaltyActive = (bool) ($payrollSetting->is_late_penalty_active ?? true);
-                $latePenaltyTarget = $payrollSetting->late_penalty_target ?? 'daily_allowance';
+                $latePenaltyTarget = $payrollSetting->late_penalty_target ?? 'salary_deduction';
 
                 $latePenaltyAmount = 0;
 
                 if (!$isLatePenaltyActive) {
-                    // Denda dinonaktifkan: tunjangan harian cair penuh, denda ditiadakan
-                    $totalDailyAllowance = ($emp->daily_allowance ?? 0) * $presentDays;
                     $latePenaltyAmount = 0;
                 } elseif ($latePenaltyTarget === 'daily_allowance') {
-                    // Sesuai Rekomendasi / Permintaan Klien:
-                    // Tunjangan harian hanya cair untuk hari yang hadir tepat waktu (hari terlambat hangus)
-                    $totalDailyAllowance = ($emp->daily_allowance ?? 0) * $onTimeDays;
-                    // Denda di pos potongan slip gaji dinolkan agar tidak ada pemotongan ganda & gaji pokok aman
-                    $latePenaltyAmount = 0;
+                    // Potong tunjangan harian jika terlambat atau pulang lebih cepat (mengikuti aturan tunjangan setengah hari)
+                    $latePenaltyAmount = round(($fullDayViolationCount * $dailyAllowanceRate) + ($halfDayViolationCount * $halfDayAllowanceRate));
                 } else {
-                    // Target Potong Slip Gaji (Cara Lama):
-                    // Tunjangan harian tetap utuh, denda dihitung terpisah memotong total slip gaji
-                    $totalDailyAllowance = ($emp->daily_allowance ?? 0) * $presentDays;
-                    if ($totalLateMinutes > 0 && $emp->late_penalty_nominal > 0) {
-                        if ($emp->late_penalty_type === 'flat') {
-                            $latePenaltyAmount = $lateDays * $emp->late_penalty_nominal;
-                        } else {
-                            $latePenaltyAmount = round($totalLateMinutes * ($emp->late_penalty_nominal / 60));
+                    // Target Potong Slip Gaji (Mengikuti tarif Denda Keterlambatan / Pulang Cepat di Data Karyawan):
+                    if (($emp->late_penalty_nominal ?? 0) > 0) {
+                        if ($emp->late_penalty_type === 'flat' && $violationDays > 0) {
+                            $latePenaltyAmount = $violationDays * $emp->late_penalty_nominal;
+                        } elseif ($emp->late_penalty_type !== 'flat' && $totalViolationMinutes > 0) {
+                            $latePenaltyAmount = round($totalViolationMinutes * ($emp->late_penalty_nominal / 60));
                         }
                     }
                 }
 
-                // Kalkulasi Gaji Pokok & Potongan Ketidakhadiran (Alpha) sesuai siklus penggajian
+                // Kalkulasi Gaji Pokok, Potongan Alpha, dan Potongan Setengah Hari sesuai siklus penggajian
                 $cycle = $emp->payroll_cycle ?: $payrollSetting->default_payroll_cycle ?: 'monthly';
                 $itemBasicSalary = (float) $emp->basic_salary;
                 $itemFixedAllowance = (float) ($emp->fixed_allowance ?? 0);
                 $alphaPenaltyAmount = 0;
+                $halfDayDeductionAmount = 0;
 
                 if ($cycle === 'daily') {
-                    // Karyawan Harian (Pure No Work No Pay):
-                    // Gaji pokok harian dihitung murni dari jumlah kehadiran kerja (hadir * basic_salary).
-                    // Tunjangan harian juga murni dari jumlah kehadiran kerja (hadir * daily_allowance).
-                    // Jika tidak masuk sama sekali (0 hari) -> Gaji pokok = 0, tunjangan harian = 0.
-                    // Tidak ada potongan denda alpha ganda karena hari tidak hadir sudah otomatis tidak digaji.
-                    $itemBasicSalary = $presentDays * (float) $emp->basic_salary;
+                    // Karyawan Harian (Pure No Work No Pay): hari setengah hari dibayar 0.5x upah harian
+                    $effectivePresentDays = $fullPresentDays + ($halfDayCount * 0.5);
+                    $itemBasicSalary = round($effectivePresentDays * (float) $emp->basic_salary);
                     $alphaPenaltyAmount = 0;
+                    $halfDayDeductionAmount = 0;
 
                     if ($presentDays === 0) {
                         $itemFixedAllowance = 0;
                         $latePenaltyAmount = 0;
                     }
                 } elseif ($cycle === 'weekly') {
-                    // Karyawan Mingguan:
-                    // Sesuai aturan: jika karyawan mingguan tidak masuk 1 hari, gaji pokok mingguan TETAP UTUH.
-                    // Gaji pokok tidak dipotong proporsional per hari (hanya denda flat jika perusahaan mengatur flat).
-                    // Tunjangan harian tetap mengikuti hari kehadiran ($totalDailyAllowance).
+                    // Karyawan Mingguan (standar 6 hari kerja / weekly_working_days)
                     $itemBasicSalary = (float) $emp->basic_salary;
+                    $dailyRate = $emp->basic_salary > 0 ? ($emp->basic_salary / $weeklyWorkingDays) : 0;
 
-                    if ($alphaDays > 0 && $emp->alpha_penalty_type === 'flat' && $emp->alpha_penalty_nominal > 0) {
-                        $alphaPenaltyAmount = $alphaDays * $emp->alpha_penalty_nominal;
-                    } else {
-                        $alphaPenaltyAmount = 0;
-                    }
-                } else {
-                    // Karyawan Bulanan (standar 25 hari kerja):
-                    $itemBasicSalary = (float) $emp->basic_salary;
                     if ($alphaDays > 0) {
                         if ($emp->alpha_penalty_type === 'flat' && $emp->alpha_penalty_nominal > 0) {
                             $alphaPenaltyAmount = $alphaDays * $emp->alpha_penalty_nominal;
                         } else {
-                            $dailyRate = $emp->basic_salary > 0 ? ($emp->basic_salary / $monthlyWorkingDays) : 0;
                             $alphaPenaltyAmount = round($alphaDays * $dailyRate);
                         }
+                    }
+
+                    if ($halfDayCount > 0 && $dailyRate > 0) {
+                        $halfDayDeductionAmount = round($halfDayCount * 0.5 * $dailyRate);
+                    }
+                } else {
+                    // Karyawan Bulanan (standar 25 hari kerja)
+                    $itemBasicSalary = (float) $emp->basic_salary;
+                    $dailyRate = $emp->basic_salary > 0 ? ($emp->basic_salary / $monthlyWorkingDays) : 0;
+
+                    if ($alphaDays > 0) {
+                        if ($emp->alpha_penalty_type === 'flat' && $emp->alpha_penalty_nominal > 0) {
+                            $alphaPenaltyAmount = $alphaDays * $emp->alpha_penalty_nominal;
+                        } else {
+                            $alphaPenaltyAmount = round($alphaDays * $dailyRate);
+                        }
+                    }
+
+                    if ($halfDayCount > 0 && $dailyRate > 0) {
+                        $halfDayDeductionAmount = round($halfDayCount * 0.5 * $dailyRate);
                     }
                 }
 
@@ -585,7 +645,7 @@ class PayrollController extends Controller
 
                 $totalEarnings = $itemBasicSalary + $itemFixedAllowance + $totalDailyAllowance + ($emp->other_allowance ?? 0) + $overtimeAmount + $bonus + $reimbursementAmount;
                 
-                $totalPenalty = $latePenaltyAmount + $alphaPenaltyAmount;
+                $totalPenalty = $latePenaltyAmount + $alphaPenaltyAmount + $halfDayDeductionAmount;
                 $totalDeductions = $totalPenalty + $otherDeductions + $pph21Amount + $bpjsKesEmp + $jhtEmp + $jpEmp;
                 $totalBenefits = $bpjsKesComp + $jhtComp + $jpComp + $jkkComp + $jkmComp;
                 
@@ -602,6 +662,8 @@ class PayrollController extends Controller
                     'reimbursement_amount' => $reimbursementAmount,
                     'late_penalty_amount' => $latePenaltyAmount,
                     'alpha_penalty_amount' => $alphaPenaltyAmount,
+                    'half_day_count' => $halfDayCount,
+                    'half_day_deduction_amount' => $halfDayDeductionAmount,
                     'total_penalty' => $totalPenalty,
                     'other_deductions' => $otherDeductions,
                     'pph21_amount' => $pph21Amount,
@@ -651,7 +713,7 @@ class PayrollController extends Controller
         $payroll = Payroll::with([
             'branch:id,name',
             'division:id,name',
-            'items.employee:id,name,nip,branch_id,division_id,position_id,joined_at',
+            'items.employee:id,company_id,name,nip,branch_id,division_id,position_id,joined_at',
             'items.employee.division:id,name',
             'items.employee.position:id,name',
             'items.employee.branch:id,name',
@@ -709,7 +771,7 @@ class PayrollController extends Controller
 
         $item = $payroll->items()
             ->with([
-                'employee:id,name,nip,basic_salary,branch_id,division_id,position_id,joined_at,bank_name,bank_account_number,bank_account_name,bpjs_kesehatan_no,jht_no,jp_no,ptkp_status',
+                'employee:id,company_id,name,nip,basic_salary,branch_id,division_id,position_id,joined_at,bank_name,bank_account_number,bank_account_name,bpjs_kesehatan_no,jht_no,jp_no,ptkp_status',
                 'employee.division:id,name',
                 'employee.position:id,name',
                 'employee.branch:id,name',
@@ -782,10 +844,19 @@ class PayrollController extends Controller
 
         $attendancePercent = $totalDaysInPeriod > 0 ? round(($presentCount / $totalDaysInPeriod) * 100) : 0;
 
+        $earlyLeavingDays = $attendances->whereNotIn('attendance_status', ['alpha', 'absent', 'leave'])
+            ->where('early_leaving_minutes', '>', 0)
+            ->count();
+        $earlyLeavingMinutes = (int) $attendances->whereNotIn('attendance_status', ['alpha', 'absent', 'leave'])
+            ->sum('early_leaving_minutes');
+
         $attendanceSummary = [
             'total_days' => $totalDaysInPeriod,
             'present' => $presentCount,
+            'half_day' => (int) ($item->half_day_count ?? 0),
             'late' => $lateCount,
+            'early_leaving_days' => $earlyLeavingDays,
+            'early_leaving_minutes' => $earlyLeavingMinutes,
             'absent' => $absentCount,
             'leave' => $leaveCount,
             'percent' => $attendancePercent,
@@ -826,104 +897,20 @@ class PayrollController extends Controller
 
     public function printSlips($id)
     {
-        $company = auth()->user()->company;
-        $payroll = Payroll::with([
-            'items.employee.position',
-            'items.employee.division',
-            'items.employee.company',
-            'items.reimbursements'
-        ])
-        ->where('company_id', $company->id)
-        ->find($id);
-
-        if (!$payroll) {
-            return redirect()->route('owner.finance.payrolls.index')->with('error', 'Batch penggajian tidak ditemukan atau telah dihapus.');
-        }
-
-        if ($payroll->branch_id && !$this->canAccessBranch($payroll->branch_id)) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mencetak slip cabang ini.');
-        }
-        if ($payroll->division_id && !$this->canAccessDivision($payroll->division_id)) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mencetak slip divisi ini.');
-        }
-        $payroll->setRelation('items', $payroll->items->filter(function ($item) {
-            return $this->canAccessEmployee($item->employee);
-        })->values());
-
-        $bpjsTk = $company->bpjsKetenagakerjaan()->firstOrCreate(['company_id' => $company->id]);
-        $bpjsKes = $company->bpjsKesehatan()->firstOrCreate(['company_id' => $company->id]);
-
-        $pdf = Pdf::loadView('pdf.payroll-slip', compact('payroll', 'company', 'bpjsTk', 'bpjsKes'));
-        $pdf->setPaper('a4', 'portrait');
-
-        return $pdf->stream('Slip-Gaji-'. $payroll->code .'.pdf');
+        return $this->renderUnifiedF4Slips($id);
     }
 
     public function printSlipsF4($id)
     {
-        $company = auth()->user()->company;
-        $payroll = Payroll::with([
-            'items.employee.position',
-            'items.employee.division',
-            'items.employee.company',
-            'items.reimbursements',
-            'items.loanInstallment.loan',
-        ])
-        ->where('company_id', $company->id)
-        ->find($id);
-
-        if (!$payroll) {
-            return redirect()->route('owner.finance.payrolls.index')->with('error', 'Batch penggajian tidak ditemukan atau telah dihapus.');
-        }
-
-        if ($payroll->branch_id && !$this->canAccessBranch($payroll->branch_id)) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mencetak slip cabang ini.');
-        }
-        if ($payroll->division_id && !$this->canAccessDivision($payroll->division_id)) {
-            abort(403, 'Anda tidak memiliki hak akses untuk mencetak slip divisi ini.');
-        }
-        $payroll->setRelation('items', $payroll->items->filter(function ($item) {
-            return $this->canAccessEmployee($item->employee);
-        })->values());
-
-        $bpjsTk = $company->bpjsKetenagakerjaan()->firstOrCreate(['company_id' => $company->id]);
-        $bpjsKes = $company->bpjsKesehatan()->firstOrCreate(['company_id' => $company->id]);
-
-        // Precalculate remaining loans (sisa pinjaman) for each employee
-        $employeeIds = $payroll->items->pluck('employee_id')->filter()->unique();
-        $activeLoans = \App\Models\Loan::where('company_id', $company->id)
-            ->whereIn('employee_id', $employeeIds)
-            ->whereIn('status', ['approved', 'ongoing'])
-            ->with(['installments'])
-            ->get()
-            ->groupBy('employee_id');
-
-        $remainingLoans = [];
-        foreach ($payroll->items as $item) {
-            $empId = $item->employee_id;
-            $loans = $activeLoans->get($empId, collect());
-            $unpaidSum = 0;
-            foreach ($loans as $loan) {
-                foreach ($loan->installments as $inst) {
-                    if ($inst->status === 'unpaid') {
-                        if ($payroll->status === 'process' && $item->loan_installment_id && $inst->id == $item->loan_installment_id) {
-                            continue;
-                        }
-                        $unpaidSum += $inst->amount;
-                    }
-                }
-            }
-            $remainingLoans[$item->id] = $unpaidSum;
-        }
-
-        $pdf = Pdf::loadView('pdf.payroll-slip-f4-v1', compact('payroll', 'company', 'bpjsTk', 'bpjsKes', 'remainingLoans'));
-        // Kertas F4 Folio: 215mm x 330mm = 609.45pt x 935.43pt
-        $pdf->setPaper([0, 0, 609.45, 935.43], 'portrait');
-
-        return $pdf->stream('Slip-Gaji-F4-v1-'. $payroll->code .'.pdf');
+        return $this->renderUnifiedF4Slips($id);
     }
 
     public function printSlipsF4Grid8($id)
+    {
+        return $this->renderUnifiedF4Slips($id);
+    }
+
+    private function renderUnifiedF4Slips($id)
     {
         $company = auth()->user()->company;
         $payroll = Payroll::with([
@@ -950,58 +937,9 @@ class PayrollController extends Controller
             return $this->canAccessEmployee($item->employee);
         })->values());
 
-        $bpjsTk = $company->bpjsKetenagakerjaan()->firstOrCreate(['company_id' => $company->id]);
-        $bpjsKes = $company->bpjsKesehatan()->firstOrCreate(['company_id' => $company->id]);
+        $pdf = $this->buildF4SlipPdf($payroll, $company, false);
 
-        // Precalculate remaining loans (sisa pinjaman) for each employee
-        $employeeIds = $payroll->items->pluck('employee_id')->filter()->unique();
-        $activeLoans = \App\Models\Loan::where('company_id', $company->id)
-            ->whereIn('employee_id', $employeeIds)
-            ->whereIn('status', ['approved', 'ongoing'])
-            ->with(['installments'])
-            ->get()
-            ->groupBy('employee_id');
-
-        $remainingLoans = [];
-        foreach ($payroll->items as $item) {
-            $empId = $item->employee_id;
-            $loans = $activeLoans->get($empId, collect());
-            $unpaidSum = 0;
-            foreach ($loans as $loan) {
-                foreach ($loan->installments as $inst) {
-                    if ($inst->status === 'unpaid') {
-                        if ($payroll->status === 'process' && $item->loan_installment_id && $inst->id == $item->loan_installment_id) {
-                            continue;
-                        }
-                        $unpaidSum += $inst->amount;
-                    }
-                }
-            }
-            $remainingLoans[$item->id] = $unpaidSum;
-        }
-
-        // Attendance summaries per employee
-        $attendances = Attendance::whereIn('employee_id', $employeeIds)
-            ->whereBetween('date', [$payroll->start_date, $payroll->end_date])
-            ->get()
-            ->groupBy('employee_id');
-
-        $attendanceSummaries = [];
-        foreach ($payroll->items as $item) {
-            $empAtt = $attendances->get($item->employee_id, collect());
-            $present = $empAtt->whereNotIn('attendance_status', ['alpha', 'absent', 'leave'])->count();
-            $late = $empAtt->where('late_minutes', '>', 0)->count();
-            $attendanceSummaries[$item->employee_id] = [
-                'present' => $present > 0 ? $present : (($item->employee?->payroll_cycle === 'weekly') ? 6 : 25),
-                'late' => $late,
-            ];
-        }
-
-        $pdf = Pdf::loadView('pdf.payroll-slip-f4-v2', compact('payroll', 'company', 'bpjsTk', 'bpjsKes', 'remainingLoans', 'attendanceSummaries'));
-        // Kertas F4 Folio: 215mm x 330mm = 609.45pt x 935.43pt
-        $pdf->setPaper([0, 0, 609.45, 935.43], 'portrait');
-
-        return $pdf->stream('Slip-Gaji-F4-v2-'. $payroll->code .'.pdf');
+        return $pdf->stream('Slip-Gaji-'. $payroll->code .'.pdf');
     }
 
     public function printSingleSlip($id, $itemId)
@@ -1013,7 +951,8 @@ class PayrollController extends Controller
                     'employee.position',
                     'employee.division',
                     'employee.company',
-                    'reimbursements'
+                    'reimbursements',
+                    'loanInstallment.loan',
                 ]);
             }
         ])
@@ -1033,14 +972,18 @@ class PayrollController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mencetak slip gaji karyawan ini.');
         }
 
-        $bpjsTk = $company->bpjsKetenagakerjaan()->firstOrCreate(['company_id' => $company->id]);
-        $bpjsKes = $company->bpjsKesehatan()->firstOrCreate(['company_id' => $company->id]);
-
-        $pdf = Pdf::loadView('pdf.payroll-slip', compact('payroll', 'company', 'bpjsTk', 'bpjsKes'));
-        $pdf->setPaper('a4', 'portrait');
+        $pdf = $this->buildF4SlipPdf($payroll, $company, true);
 
         $employeeName = Str::slug($firstItem->employee?->name ?? 'karyawan');
         return $pdf->stream('Slip-Gaji-'. $employeeName .'-'. $payroll->code .'.pdf');
+    }
+
+    /**
+     * Build unified payslip PDF via shared service (bulk F4 6-grid or compact single-slip).
+     */
+    private function buildF4SlipPdf(Payroll $payroll, $company, bool $singleSlip = false)
+    {
+        return app(\App\Services\PayrollSlipPdfService::class)->build($payroll, $company, $singleSlip);
     }
 
     public function exportBankExcel($id)
@@ -1260,5 +1203,53 @@ class PayrollController extends Controller
         $payroll->delete();
 
         return redirect()->route('owner.finance.payrolls.index')->with('success', 'Data penggajian berhasil dihapus.');
+    }
+
+    /**
+     * Resolve total shift duration in minutes (supports overnight shifts).
+     */
+    private function resolveShiftDurationMinutes($shift): int
+    {
+        if (!$shift || !$shift->clock_in || !$shift->clock_out) {
+            return 0;
+        }
+
+        $in = Carbon::parse($shift->clock_in);
+        $out = Carbon::parse($shift->clock_out);
+        if ($out->lessThan($in)) {
+            $out->addDay();
+        }
+
+        return (int) $in->diffInMinutes($out);
+    }
+
+    /**
+     * Determine whether an attendance record qualifies as half-day work.
+     * Requires both clock-in/out and a known shift duration so open clock-ins are never falsely penalized.
+     */
+    private function isHalfDayAttendance(Attendance $att, ?WorkSchedule $ws, int $thresholdPercent): bool
+    {
+        if (!$att->clock_in_time || !$att->clock_out_time) {
+            return false;
+        }
+
+        $shift = $att->shift ?? $ws?->shift;
+        $shiftDurationMinutes = $this->resolveShiftDurationMinutes($shift);
+        if ($shiftDurationMinutes <= 0) {
+            return false;
+        }
+
+        $workMinutes = (int) ($att->total_work_minutes ?? 0);
+        if ($workMinutes <= 0) {
+            $in = Carbon::parse($att->clock_in_time);
+            $out = Carbon::parse($att->clock_out_time);
+            $workMinutes = $out->greaterThan($in) ? (int) $in->diffInMinutes($out) : 0;
+        }
+
+        if ($workMinutes <= 0) {
+            return false;
+        }
+
+        return $workMinutes <= ($shiftDurationMinutes * ($thresholdPercent / 100));
     }
 }

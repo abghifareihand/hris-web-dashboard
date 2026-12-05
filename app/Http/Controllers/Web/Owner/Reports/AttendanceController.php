@@ -28,7 +28,7 @@ class AttendanceController extends Controller
             'employee:id,name,nip,branch_id,division_id,user_id',
             'employee.user:id,avatar',
             'employee.division:id,name',
-            'employee.branch:id,name',
+            'employee.branch:id,name,timezone',
             'shift:id,name,clock_in,clock_out',
         ])->where('company_id', $company->id);
 
@@ -91,6 +91,7 @@ class AttendanceController extends Controller
         $this->scopeByEmployeeRelation($query);
 
         $attendances = $query->latest('date')->paginate($request->input('per_page', 10))->withQueryString();
+        $attendances->through(fn (Attendance $att) => $this->formatAttendanceForInertia($att));
 
         $branches = $this->getAllowedBranches($company->id);
         $divisions = $this->getAllowedDivisions($company->id);
@@ -131,9 +132,10 @@ class AttendanceController extends Controller
         if (!$company) abort(403);
 
         $attendance = Attendance::with([
-            'employee:id,name,nip,branch_id,division_id,position_id,phone_number',
+            'employee:id,company_id,user_id,name,nip,branch_id,division_id,position_id',
+            'employee.user:id,phone,gender,birth_date,address,avatar',
             'employee.division:id,name',
-            'employee.branch:id,name,latitude,longitude,radius_meters',
+            'employee.branch:id,name,latitude,longitude,radius,timezone',
             'employee.position:id,name',
             'shift'
         ])
@@ -144,14 +146,32 @@ class AttendanceController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat data presensi ini.');
         }
 
-        $schedule = WorkSchedule::where('employee_id', $attendance->employee_id)
-            ->where('date', $attendance->date)
+        $schedule = WorkSchedule::with('shift')
+            ->where('employee_id', $attendance->employee_id)
+            ->whereDate('date', $attendance->date)
             ->first();
 
         return Inertia::render('Owner/Reports/Attendances/Show', [
-            'attendance' => $attendance,
+            'attendance' => $this->formatAttendanceForInertia($attendance),
             'schedule' => $schedule,
         ]);
+    }
+
+    /**
+     * Format attendance clock timestamps into branch wall-clock H:i:s strings
+     * so Inertia serialization matches API responses without UTC shifting.
+     */
+    private function formatAttendanceForInertia(Attendance $attendance): array
+    {
+        $data = $attendance->toArray();
+        $data['clock_in_time'] = $attendance->clock_in_time
+            ? Carbon::parse($attendance->clock_in_time)->format('H:i:s')
+            : null;
+        $data['clock_out_time'] = $attendance->clock_out_time
+            ? Carbon::parse($attendance->clock_out_time)->format('H:i:s')
+            : null;
+
+        return $data;
     }
 
     public function recap(Request $request)

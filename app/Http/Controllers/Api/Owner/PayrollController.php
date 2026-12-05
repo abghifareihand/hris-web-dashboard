@@ -84,6 +84,7 @@ class PayrollController extends Controller
                 'total_amount' => (int) $payroll->total_amount,
                 'branch' => $payroll->branch?->name ?? 'Semua Cabang',
                 'division' => $payroll->division?->name ?? 'Semua Divisi',
+                'download_url' => route('api.owner.payrolls.download-all', $payroll->id),
                 'created_at' => Carbon::parse($payroll->created_at ?? now())->format('Y-m-d H:i:s'),
                 'updated_at' => Carbon::parse($payroll->updated_at ?? $payroll->created_at ?? now())->format('Y-m-d H:i:s'),
                 'summary' => [
@@ -263,6 +264,8 @@ class PayrollController extends Controller
                 'deductions' => [
                     'late_penalty_amount' => (int) $item->late_penalty_amount,
                     'alpha_penalty_amount' => (int) $item->alpha_penalty_amount,
+                    'half_day_count' => (int) ($item->half_day_count ?? 0),
+                    'half_day_deduction_amount' => (int) ($item->half_day_deduction_amount ?? 0),
                     'total_penalty' => (int) $item->total_penalty,
                     'pph21_amount' => (int) $item->pph21_amount,
                     'bpjs_kesehatan_employee' => (int) $item->bpjs_kesehatan_employee,
@@ -317,6 +320,7 @@ class PayrollController extends Controller
                 'employee.division',
                 'employee.company',
                 'reimbursements',
+                'loanInstallment.loan',
             ])
             ->find($itemId);
 
@@ -329,13 +333,71 @@ class PayrollController extends Controller
 
         $payroll->setRelation('items', collect([$item]));
 
-        $bpjsTk = $company->bpjsKetenagakerjaan()->firstOrCreate(['company_id' => $company->id]);
-        $bpjsKes = $company->bpjsKesehatan()->firstOrCreate(['company_id' => $company->id]);
-
-        $pdf = Pdf::loadView('pdf.payroll-slip', compact('payroll', 'company', 'bpjsTk', 'bpjsKes'));
-        $pdf->setPaper('a4', 'portrait');
+        $pdf = app(\App\Services\PayrollSlipPdfService::class)->build($payroll, $company, true);
 
         $fileName = 'Slip-Gaji-' . Str::slug($item->employee?->name ?? 'karyawan') . '-' . $payroll->code . '.pdf';
+        return $pdf->stream($fileName);
+    }
+
+    /**
+     * Download or stream bulk F4 6-grid PDF containing all payslips in a payroll batch.
+     */
+    public function downloadAll(Request $request, $id)
+    {
+        $company = $request->user()->getCompany();
+        if (!$company) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Perusahaan tidak ditemukan.'
+            ], 403);
+        }
+
+        $payroll = Payroll::with([
+            'items.payroll',
+            'items.employee.position',
+            'items.employee.division',
+            'items.employee.company',
+            'items.reimbursements',
+            'items.loanInstallment.loan',
+        ])
+        ->where('company_id', $company->id)
+        ->find($id);
+
+        if (!$payroll) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Data penggajian tidak ditemukan.'
+            ], 404);
+        }
+
+        if ($payroll->branch_id && !$this->canAccessBranch($payroll->branch_id)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Anda tidak memiliki hak akses untuk mengunduh slip gaji cabang ini.'
+            ], 403);
+        }
+
+        if ($payroll->division_id && !$this->canAccessDivision($payroll->division_id)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Anda tidak memiliki hak akses untuk mengunduh slip gaji divisi ini.'
+            ], 403);
+        }
+
+        $payroll->setRelation('items', $payroll->items->filter(function ($item) {
+            return $this->canAccessEmployee($item->employee);
+        })->values());
+
+        if ($payroll->items->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Tidak ada slip gaji karyawan yang dapat diunduh pada batch ini.'
+            ], 404);
+        }
+
+        $pdf = app(\App\Services\PayrollSlipPdfService::class)->build($payroll, $company, false);
+
+        $fileName = 'Slip-Gaji-' . $payroll->code . '.pdf';
         return $pdf->stream($fileName);
     }
 

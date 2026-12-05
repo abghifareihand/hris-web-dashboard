@@ -193,8 +193,8 @@ const formatTime = (timeStr) => {
     if (/^\d{2}:\d{2}(:\d{2})?$/.test(timeStr)) {
         return timeStr.slice(0, 5);
     }
-    if (typeof timeStr === 'string' && (timeStr.includes('T') || timeStr.includes(' '))) {
-        const parts = timeStr.split(/[T ]/);
+    if (typeof timeStr === 'string' && timeStr.includes(' ') && !timeStr.includes('T') && !timeStr.endsWith('Z')) {
+        const parts = timeStr.split(' ');
         if (parts[1]) {
             return parts[1].slice(0, 5);
         }
@@ -398,7 +398,7 @@ const formatDate = (dateStr) => {
                             <span class="font-semibold text-slate-800 text-sm">
                                 {{ formatTime(att.clock_in_time) }}
                             </span>
-                            <span v-if="formatTime(att.clock_in_time) !== '-'" class="text-[11px] text-slate-400 font-medium">WIB</span>
+                            <span v-if="formatTime(att.clock_in_time) !== '-'" class="text-[11px] text-slate-400 font-medium">{{ att.employee?.branch?.timezone || 'WIB' }}</span>
                         </div>
                     </td>
 
@@ -408,7 +408,7 @@ const formatDate = (dateStr) => {
                             <span class="font-semibold text-slate-800 text-sm">
                                 {{ formatTime(att.clock_out_time) }}
                             </span>
-                            <span v-if="formatTime(att.clock_out_time) !== '-'" class="text-[11px] text-slate-400 font-medium">WIB</span>
+                            <span v-if="formatTime(att.clock_out_time) !== '-'" class="text-[11px] text-slate-400 font-medium">{{ att.employee?.branch?.timezone || 'WIB' }}</span>
                         </div>
                     </td>
 

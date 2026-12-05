@@ -528,7 +528,10 @@ class PresenceController extends Controller
             }
 
             $earlyLeavingMinutes = 0;
-            $effectiveStartTime = Carbon::make($attendance->clock_in_time);
+            $effectiveStartTime = Carbon::parse(
+                Carbon::parse($attendance->clock_in_time)->format('Y-m-d H:i:s'),
+                $tz
+            );
             $effectiveEndTime = $now->copy();
             $shiftDurationMinutes = 480;
 

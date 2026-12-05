@@ -17,6 +17,9 @@ class CompanyPayrollSetting extends Model
         'weekly_working_days',
         'is_late_penalty_active',
         'late_penalty_target',
+        'is_half_day_enabled',
+        'half_day_threshold_percent',
+        'half_day_allowance_mode',
         'notes',
     ];
 
@@ -25,6 +28,9 @@ class CompanyPayrollSetting extends Model
         'weekly_working_days' => 'integer',
         'is_late_penalty_active' => 'boolean',
         'late_penalty_target' => 'string',
+        'is_half_day_enabled' => 'boolean',
+        'half_day_threshold_percent' => 'integer',
+        'half_day_allowance_mode' => 'string',
     ];
 
     public function company(): BelongsTo

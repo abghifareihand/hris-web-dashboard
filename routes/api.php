@@ -224,6 +224,7 @@ Route::middleware('auth:sanctum')->prefix('owner')->group(function () {
     // Payrolls for Owner (Protected by 'company_payrolls')
     Route::middleware('api.permission:company_payrolls')->group(function () {
         Route::get('/payrolls', [\App\Http\Controllers\Api\Owner\PayrollController::class, 'index']);
+        Route::get('/payrolls/{id}/download', [\App\Http\Controllers\Api\Owner\PayrollController::class, 'downloadAll'])->name('api.owner.payrolls.download-all');
         Route::get('/payrolls/{id}/items', [\App\Http\Controllers\Api\Owner\PayrollController::class, 'items']);
         Route::get('/payrolls/{id}/items/{itemId}', [\App\Http\Controllers\Api\Owner\PayrollController::class, 'showItem']);
         Route::get('/payrolls/{id}/items/{itemId}/download', [\App\Http\Controllers\Api\Owner\PayrollController::class, 'downloadItem'])->name('api.owner.payrolls.download-item');

@@ -10,6 +10,7 @@ use App\Models\Employee;
 use App\Models\Branch;
 use App\Models\Division;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Inertia\Inertia;
 
@@ -262,7 +263,7 @@ class LoanController extends Controller
     {
         $company = Auth::user()->company;
         $loan = Loan::with([
-            'employee:id,name,nip,basic_salary,branch_id,division_id,position_id,payroll_cycle',
+            'employee:id,company_id,name,nip,basic_salary,branch_id,division_id,position_id,payroll_cycle',
             'employee.division:id,name',
             'employee.position:id,name',
             'employee.branch:id,name',
@@ -340,5 +341,111 @@ class LoanController extends Controller
         $loan->save();
 
         return redirect()->back()->with('success', 'Status cicilan berhasil diperbarui.');
+    }
+
+    public function settleAll($id)
+    {
+        $company = Auth::user()->company;
+        $loan = Loan::where('company_id', $company->id)->with(['employee', 'installments'])->findOrFail($id);
+
+        if (!$this->canAccessEmployee($loan->employee)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melunasi pinjaman karyawan ini.');
+        }
+
+        if ($loan->status !== 'approved') {
+            return redirect()->back()->with('error', 'Hanya pinjaman yang sedang berjalan yang dapat dilunasi sekaligus.');
+        }
+
+        $unpaidInstallments = $loan->installments->where('status', 'unpaid');
+        if ($unpaidInstallments->isEmpty()) {
+            $loan->status = 'paid';
+            $loan->save();
+            return redirect()->back()->with('success', 'Seluruh cicilan pinjaman ini sudah berstatus lunas.');
+        }
+
+        if ($this->hasActivePayrollAttachment($unpaidInstallments->pluck('id'))) {
+            return redirect()->back()->with('error', 'Sebagian cicilan pinjaman ini sedang diproses dalam batch penggajian aktif. Selesaikan atau batalkan payroll tersebut terlebih dahulu.');
+        }
+
+        $settledCount = $unpaidInstallments->count();
+        $settledAmount = (int) $unpaidInstallments->sum('amount');
+
+        DB::transaction(function () use ($loan) {
+            $loan->installments()->where('status', 'unpaid')->update([
+                'status' => 'paid',
+            ]);
+            $loan->status = 'paid';
+            $loan->save();
+        });
+
+        return redirect()->back()->with('success', "Berhasil melunasi {$settledCount} sisa cicilan (Rp " . number_format($settledAmount, 0, ',', '.') . '). Status pinjaman kini Lunas.');
+    }
+
+    public function cancel(Request $request, $id)
+    {
+        $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $company = Auth::user()->company;
+        $loan = Loan::where('company_id', $company->id)->with(['employee', 'installments'])->findOrFail($id);
+
+        if (!$this->canAccessEmployee($loan->employee)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk membatalkan pinjaman karyawan ini.');
+        }
+
+        if ($loan->status !== 'approved') {
+            return redirect()->back()->with('error', 'Hanya pinjaman yang sedang berjalan (disetujui) yang dapat dibatalkan.');
+        }
+
+        if ($loan->installments->where('status', 'paid')->isNotEmpty()) {
+            return redirect()->back()->with('error', 'Pinjaman yang sudah memiliki riwayat cicilan lunas tidak dapat dibatalkan. Gunakan fitur pelunasan sisa pinjaman.');
+        }
+
+        if ($this->hasActivePayrollAttachment($loan->installments->pluck('id'))) {
+            return redirect()->back()->with('error', 'Pinjaman ini memiliki cicilan yang sedang diproses dalam batch penggajian aktif dan tidak dapat dibatalkan.');
+        }
+
+        $reason = trim((string) $request->input('reason', ''));
+
+        DB::transaction(function () use ($loan, $reason) {
+            $loan->installments()->delete();
+            $loan->status = 'cancelled';
+            if ($reason !== '') {
+                $prefix = $loan->description ? trim($loan->description) . "\n\n" : '';
+                $loan->description = $prefix . '[Dibatalkan]: ' . $reason;
+            }
+            $loan->save();
+        });
+
+        if ($loan->employee) {
+            \App\Services\NotificationService::sendToEmployee($loan->employee, [
+                'title' => 'Pinjaman Dibatalkan',
+                'message' => 'Pinjaman kasbon Anda sebesar Rp ' . number_format($loan->amount, 0, ',', '.') . ' telah dibatalkan oleh pihak perusahaan.' . ($reason !== '' ? ' Alasan: ' . $reason : ''),
+                'type' => 'loan',
+                'route' => 'loan_list',
+                'entity_id' => $loan->id,
+                'entity_type' => 'loan',
+                'icon' => 'wallet',
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Pinjaman berhasil dibatalkan dan jadwal cicilan telah dibersihkan.');
+    }
+
+    /**
+     * Check whether any installment is attached to a non-cancelled payroll batch.
+     */
+    private function hasActivePayrollAttachment($installmentIds): bool
+    {
+        if ($installmentIds->isEmpty()) {
+            return false;
+        }
+
+        return \App\Models\PayrollItem::whereIn('loan_installment_id', $installmentIds)
+            ->whereHas('payroll', function ($q) {
+                $q->where('status', '!=', 'cancelled');
+            })
+            ->exists();
     }
 }

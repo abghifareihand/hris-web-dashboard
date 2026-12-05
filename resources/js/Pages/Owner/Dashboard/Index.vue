@@ -40,14 +40,23 @@ const payrollCanvas = ref(null);
 const leaveCanvas = ref(null);
 const lateCanvas = ref(null);
 
-const todayFormatted = computed(() => {
-    return new Intl.DateTimeFormat('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-    }).format(new Date());
-});
+const formatTime = (timeStr) => {
+    if (!timeStr) return '-';
+    if (/^\d{2}:\d{2}(:\d{2})?$/.test(timeStr)) {
+        return timeStr.slice(0, 5);
+    }
+    if (typeof timeStr === 'string' && timeStr.includes(' ') && !timeStr.includes('T') && !timeStr.endsWith('Z')) {
+        const parts = timeStr.split(' ');
+        if (parts[1]) return parts[1].slice(0, 5);
+    }
+    try {
+        const d = new Date(timeStr);
+        if (isNaN(d.getTime())) return '-';
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
+    } catch {
+        return '-';
+    }
+};
 
 const hasAnyStatCard = computed(() => {
     return Boolean(
@@ -250,41 +259,7 @@ onMounted(() => {
     <Head title="Dashboard" />
 
     <div class="space-y-6">
-        <!-- 1. Header Sambutan Personal & Tanggal -->
-        <div class="p-5 sm:p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
-                    {{ ($page.props.auth?.user?.name || 'U').charAt(0).toUpperCase() }}
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h1 class="text-lg sm:text-xl font-bold text-slate-900">
-                            Selamat Datang, {{ $page.props.auth?.user?.name }}! 👋
-                        </h1>
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            {{ isOwner ? 'Owner' : ($page.props.auth?.user?.employee?.position || 'Karyawan') }}
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-1">
-                        {{ $page.props.auth?.user?.company?.name || 'ADR HRIS' }} • {{ todayFormatted }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <Link
-                    :href="route('owner.profile.index')"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors shadow-2xs"
-                >
-                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                    </svg>
-                    <span>Profil Saya</span>
-                </Link>
-            </div>
-        </div>
-
-        <!-- 2. Action Required Banner (Menunggu Persetujuan) -->
+        <!-- 1. Action Required Banner (Menunggu Persetujuan) -->
         <!-- Hanya muncul jika user memiliki hak approval pada pengajuan yang berstatus pending -->
         <div
             v-if="totalPendingApprovals > 0"
@@ -456,72 +431,6 @@ onMounted(() => {
             </div>
         </div>
 
-        <!-- 4. Pintasan Menu Kerja Cepat (Quick Access Links) -->
-        <div v-if="quickLinks && quickLinks.length > 0" class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-2">
-                    <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
-                    <h2 class="text-sm font-bold text-slate-900">Pintasan Menu Kerja</h2>
-                </div>
-                <span class="text-xs text-slate-400">Akses langsung fitur yang Anda miliki</span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                <Link
-                    v-for="link in quickLinks"
-                    :key="link.key"
-                    :href="route(link.route)"
-                    class="p-3.5 rounded-xl border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 hover:shadow-2xs transition-all group flex flex-col justify-between"
-                >
-                    <div class="w-9 h-9 rounded-xl bg-slate-100 group-hover:bg-emerald-100 text-slate-600 group-hover:text-emerald-700 flex items-center justify-center transition-colors mb-2.5">
-                        <svg v-if="link.icon === 'users'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'clock'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'calendar' || link.icon === 'calendar-days'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'switch'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'document'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'fire'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'receipt'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'cash'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'calculator'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'chart'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-                        </svg>
-                        <svg v-else-if="link.icon === 'megaphone'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
-                        </svg>
-                        <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="text-xs font-bold text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-1">
-                            {{ link.title }}
-                        </p>
-                        <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {{ link.desc }}
-                        </p>
-                    </div>
-                </Link>
-            </div>
-        </div>
-
         <!-- 5. Statistik 30 Hari Terakhir Grid -->
         <div
             v-if="hasAny30DayStat"
@@ -689,7 +598,10 @@ onMounted(() => {
                                     </div>
                                 </div>
                                 <div class="text-right">
-                                    <p class="font-bold text-slate-900 text-sm">{{ att.clock_in_time ? att.clock_in_time.substring(0, 5) : '-' }} WIB</p>
+                                    <p class="font-bold text-slate-900 text-sm">
+                                        {{ formatTime(att.clock_in_time) }}
+                                        <span v-if="att.clock_in_time" class="text-xs font-medium text-slate-400">{{ att.employee?.branch?.timezone || 'WIB' }}</span>
+                                    </p>
                                     <span
                                         v-if="att.late_minutes > 0"
                                         class="inline-flex items-center px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-semibold rounded-full"

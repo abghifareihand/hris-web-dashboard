@@ -336,12 +336,17 @@ class DashboardController extends Controller
 
         $recentClockIns = $canViewAttendances
             ? $this->scopeByEmployeeRelation(
-                Attendance::with(['employee.division'])
+                Attendance::with(['employee.division', 'employee.branch:id,name,timezone'])
                     ->where('company_id', $company->id)
                     ->whereDate('date', $todayStr)
                     ->whereNotNull('clock_in_time')
                     ->orderBy('clock_in_time', 'desc')
-            )->take(5)->get()
+            )->take(5)->get()->map(function ($att) {
+                $data = $att->toArray();
+                $data['clock_in_time'] = $att->clock_in_time ? Carbon::parse($att->clock_in_time)->format('H:i:s') : null;
+                $data['clock_out_time'] = $att->clock_out_time ? Carbon::parse($att->clock_out_time)->format('H:i:s') : null;
+                return $data;
+            })
             : [];
 
         $recentEmployees = $canViewEmployees
@@ -380,8 +385,8 @@ class DashboardController extends Controller
             'reimbursements' => $canApproveReimbursements ? $this->scopeByEmployeeRelation(Reimbursement::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
             'loans' => $canApproveLoans ? $this->scopeByEmployeeRelation(Loan::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
             'swaps' => $canApproveSwaps ? (
-                $this->scopeByEmployeeRelation(SwapPersonal::where('company_id', $company->id)->where('status', 'pending'), 'requesterEmployee')->count()
-                + $this->scopeByEmployeeRelation(SwapTeam::where('company_id', $company->id)->where('status', 'pending'), 'requesterEmployee')->count()
+                $this->scopeByEmployeeRelation(SwapPersonal::where('company_id', $company->id)->where('status', 'pending'))->count()
+                + $this->scopeByEmployeeRelation(SwapTeam::where('company_id', $company->id)->where('status', 'pending'), 'requestor')->count()
             ) : 0,
         ];
         $totalPendingApprovals = array_sum($pendingApprovals);

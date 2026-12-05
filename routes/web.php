@@ -230,6 +230,8 @@ Route::middleware('auth')->group(function () {
                     Route::post('/', [LoanController::class, 'store'])->name('store');
                     Route::get('/{id}', [LoanController::class, 'show'])->name('show');
                     Route::delete('/{id}', [LoanController::class, 'destroy'])->name('destroy');
+                    Route::patch('/{id}/settle', [LoanController::class, 'settleAll'])->name('settle');
+                    Route::patch('/{id}/cancel', [LoanController::class, 'cancel'])->name('cancel');
                     Route::patch('/{id}/installments/{installmentId}', [LoanController::class, 'updateInstallment'])->name('update-installment');
                 });
             });

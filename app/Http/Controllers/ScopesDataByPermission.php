@@ -102,7 +102,7 @@ trait ScopesDataByPermission
 
         // Multi-tenant isolation: Must belong to user's company
         $companyId = $user->getCompany()?->id ?? null;
-        if (!$companyId || $employee->company_id !== $companyId) {
+        if (!$companyId || empty($employee->company_id) || (int) $employee->company_id !== (int) $companyId) {
             return false;
         }
 

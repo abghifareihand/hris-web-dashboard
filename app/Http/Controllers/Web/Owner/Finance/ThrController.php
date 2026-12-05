@@ -256,7 +256,7 @@ class ThrController extends Controller
         $thr = Thr::where('company_id', $company->id)
             ->with([
                 'branch:id,name',
-                'items.employee:id,name,nip,branch_id,division_id,position_id,payroll_cycle,basic_salary,fixed_allowance',
+                'items.employee:id,company_id,name,nip,branch_id,division_id,position_id,payroll_cycle,basic_salary,fixed_allowance',
                 'items.employee.division:id,name',
                 'items.employee.position:id,name',
                 'items.employee.branch:id,name'

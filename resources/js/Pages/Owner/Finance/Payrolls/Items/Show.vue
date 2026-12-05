@@ -217,6 +217,9 @@ const deductionBreakdown = computed(() => {
                         <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-center">
                             <div class="text-2xl font-bold text-emerald-800">{{ attendanceSummary?.present || 0 }}</div>
                             <div class="text-xs text-emerald-600 font-medium mt-0.5">Hari Hadir</div>
+                            <div v-if="(attendanceSummary?.half_day || 0) > 0" class="text-[10px] text-amber-700 font-semibold mt-0.5">
+                                ({{ attendanceSummary.half_day }}x 1/2 Hari)
+                            </div>
                         </div>
                         <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100 text-center">
                             <div class="text-2xl font-bold text-amber-800">{{ attendanceSummary?.late || 0 }}</div>
@@ -325,22 +328,36 @@ const deductionBreakdown = computed(() => {
                     </div>
 
                     <div class="p-4 divide-y divide-slate-100 text-sm">
-                        <!-- Denda Keterlambatan -->
+                        <!-- Denda Keterlambatan & Pulang Cepat -->
                         <div v-if="Number(item.late_penalty_amount || 0) > 0" class="py-2.5 flex items-center justify-between">
                             <div>
                                 <div class="text-slate-600">Denda Keterlambatan</div>
-                                <div class="text-[11px] text-rose-500 font-medium">Terlambat {{ attendanceSummary?.late || 0 }} hari</div>
+                                <div class="text-[11px] text-rose-500 font-medium">
+                                    <span v-if="(attendanceSummary?.late || 0) > 0">Terlambat {{ attendanceSummary.late }} hari</span>
+                                    <span v-if="(attendanceSummary?.late || 0) > 0 && (attendanceSummary?.early_leaving_days || 0) > 0"> &bull; </span>
+                                    <span v-if="(attendanceSummary?.early_leaving_days || 0) > 0">Pulang cepat {{ attendanceSummary.early_leaving_days }} hari ({{ attendanceSummary.early_leaving_minutes }} mnt)</span>
+                                    <span v-if="(attendanceSummary?.late || 0) === 0 && (attendanceSummary?.early_leaving_days || 0) === 0">Potongan kedisiplinan</span>
+                                </div>
                             </div>
                             <span class="font-semibold text-rose-600">-{{ formatCurrency(item.late_penalty_amount) }}</span>
                         </div>
 
-                        <!-- Potongan Ketidakhadiran (Alpha) -->
+                        <!-- Potongan Alpha -->
                         <div v-if="Number(item.alpha_penalty_amount || 0) > 0" class="py-2.5 flex items-center justify-between">
                             <div>
-                                <div class="text-slate-600">Potongan Ketidakhadiran (Alpha)</div>
+                                <div class="text-slate-600">Potongan Alpha</div>
                                 <div class="text-[11px] text-rose-500 font-medium">Alpha {{ attendanceSummary?.absent || 0 }} hari kerja</div>
                             </div>
                             <span class="font-semibold text-rose-600">-{{ formatCurrency(item.alpha_penalty_amount) }}</span>
+                        </div>
+
+                        <!-- Potongan 1/2 Hari -->
+                        <div v-if="Number(item.half_day_deduction_amount || 0) > 0" class="py-2.5 flex items-center justify-between">
+                            <div>
+                                <div class="text-slate-600">Potongan 1/2 Hari</div>
+                                <div class="text-[11px] text-rose-500 font-medium">Bekerja 1/2 hari sebanyak {{ item.half_day_count || attendanceSummary?.half_day || 0 }} hari</div>
+                            </div>
+                            <span class="font-semibold text-rose-600">-{{ formatCurrency(item.half_day_deduction_amount) }}</span>
                         </div>
 
                         <!-- PPh 21 -->

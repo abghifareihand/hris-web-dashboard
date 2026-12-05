@@ -17,22 +17,46 @@ const form = useForm({
     monthly_working_days: props.setting?.monthly_working_days ?? 25,
     weekly_working_days: props.setting?.weekly_working_days ?? 6,
     is_late_penalty_active: props.setting?.is_late_penalty_active ?? true,
-    late_penalty_target: props.setting?.late_penalty_target || 'daily_allowance',
+    late_penalty_target: props.setting?.late_penalty_target || 'salary_deduction',
+    is_half_day_enabled: props.setting?.is_half_day_enabled ?? false,
+    half_day_threshold_percent: props.setting?.half_day_threshold_percent ?? 50,
+    half_day_allowance_mode: props.setting?.half_day_allowance_mode || 'half',
     notes: props.setting?.notes || '',
 });
 
+const halfDayAllowanceOptions = [
+    {
+        value: 'half',
+        title: 'Dibayar 50% (Proporsional)',
+        badge: 'Standar HRIS',
+        desc: 'Tunjangan harian (uang makan/transport) pada hari kerja 1/2 hari dibayarkan setengahnya.',
+    },
+    {
+        value: 'zero',
+        title: 'Hangus (0%)',
+        badge: 'Ketat',
+        desc: 'Karyawan tidak menerima tunjangan harian apabila hanya bekerja 1/2 hari.',
+    },
+    {
+        value: 'full',
+        title: 'Tetap Utuh (100%)',
+        badge: 'Fleksibel',
+        desc: 'Tunjangan harian tetap diberikan penuh walaupun hanya masuk 1/2 hari.',
+    },
+];
+
 const lateTargetOptions = [
+    {
+        value: 'salary_deduction',
+        title: 'Potong Total Slip Gaji (Mengikuti Tarif Karyawan)',
+        badge: 'Standar Data Karyawan',
+        desc: 'Keterlambatan dihitung By Nominal (Flat) atau Prorate per menit sesuai ketentuan di masing-masing Data Karyawan, lalu dicatat sebagai Potongan Telat di slip gaji.',
+    },
     {
         value: 'daily_allowance',
         title: 'Potong Tunjangan Harian (Uang Makan / Transport)',
-        badge: 'Sesuai Masa Kerja',
-        desc: 'Tunjangan kehadiran harian pada hari karyawan terlambat otomatis hangus (Rp 0). Gaji pokok dan tunjangan tetap dijamin aman dan utuh.',
-    },
-    {
-        value: 'salary_deduction',
-        title: 'Potong Total Slip Gaji (Take Home Pay)',
-        badge: 'Cara Konvensional',
-        desc: 'Keterlambatan dihitung flat atau prorata per menit sesuai ketentuan di data karyawan, lalu dipotongkan langsung dari total penghasilan di slip gaji.',
+        badge: 'Alternatif',
+        desc: 'Nominal Potongan Telat dihitung sebesar Tunjangan Harian pada hari karyawan terlambat (mengabaikan tarif Flat/Prorate di Data Karyawan).',
     },
 ];
 
@@ -350,6 +374,171 @@ const submit = () => {
                         <p class="text-xs text-slate-600 leading-relaxed">
                             <span class="font-bold text-slate-800">Prinsip Pemotongan Slip Gaji:</span> Denda keterlambatan dihitung berdasarkan tarif sanksi (Flat per kejadian atau Prorata per jam) yang diatur pada data masing-masing pegawai, lalu otomatis dipotongkan langsung dari total gaji bersih (Take Home Pay) pada slip gaji.
                         </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Kebijakan Kerja Setengah Hari (1/2 Hari) -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-base font-bold text-slate-900">Kebijakan Kerja Setengah Hari (1/2 Hari)</h2>
+                            <span
+                                class="text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                                :class="form.is_half_day_enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' : 'bg-slate-100 text-slate-600 border border-slate-200'"
+                            >
+                                <span class="w-1.5 h-1.5 rounded-full" :class="form.is_half_day_enabled ? 'bg-emerald-600' : 'bg-slate-400'"></span>
+                                {{ form.is_half_day_enabled ? 'Aktif' : 'Nonaktif' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Mengatur perhitungan gaji pokok dan tunjangan harian secara otomatis apabila karyawan bekerja maksimal separuh dari jam kerja shift harian.
+                        </p>
+                    </div>
+
+                    <!-- Toggle Switch On / Off -->
+                    <div class="flex items-center gap-3 shrink-0 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl">
+                        <span class="text-xs font-semibold text-slate-700 select-none">
+                            {{ form.is_half_day_enabled ? 'Aturan Diterapkan' : 'Aturan Dimatikan' }}
+                        </span>
+                        <button
+                            type="button"
+                            :disabled="!$can('company_settings', 'edit')"
+                            @click="$can('company_settings', 'edit') && (form.is_half_day_enabled = !form.is_half_day_enabled)"
+                            :class="[
+                                'relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500/20',
+                                $can('company_settings', 'edit') ? 'cursor-pointer' : 'cursor-default opacity-80',
+                                form.is_half_day_enabled ? 'bg-emerald-600' : 'bg-slate-300'
+                            ]"
+                        >
+                            <span
+                                :class="[
+                                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out',
+                                    form.is_half_day_enabled ? 'translate-x-5' : 'translate-x-0'
+                                ]"
+                            />
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Banner Saat Dinonaktifkan -->
+                <div v-if="!form.is_half_day_enabled" class="p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-amber-900">Perhitungan Kerja 1/2 Hari Sedang Dinonaktifkan</div>
+                        <p class="text-xs text-amber-700 leading-relaxed mt-0.5">
+                            Selama aturan ini dimatikan, setiap kehadiran karyawan (meskipun hanya bekerja beberapa jam) tetap dihitung <strong>1 hari kerja penuh</strong> di sistem penggajian. Aktifkan toggle di atas jika perusahaan menerapkan pemotongan / pembayaran 50% untuk kerja setengah hari.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Konfigurasi Saat Aktif -->
+                <div v-else class="space-y-5">
+                    <!-- Threshold Persentase Jam Kerja -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                        <div class="space-y-1.5">
+                            <label class="block text-sm font-semibold text-slate-700">
+                                Batas Maksimal Jam Kerja Kategori 1/2 Hari
+                            </label>
+                            <Input
+                                v-model="form.half_day_threshold_percent"
+                                type="number"
+                                min="10"
+                                max="80"
+                                suffix="% dari Durasi Shift"
+                                placeholder="50"
+                                :disabled="!$can('company_settings', 'edit')"
+                                :error="form.errors.half_day_threshold_percent"
+                            />
+                            <p class="text-xs text-slate-500">
+                                Standar HRIS adalah <span class="font-semibold text-slate-700">50%</span>. Jika durasi shift normal 8 jam, karyawan yang bekerja <span class="font-mono font-medium text-emerald-700">&le; {{ (8 * (Number(form.half_day_threshold_percent) || 50) / 100).toFixed(1).replace(/\.0$/, '') }} jam</span> terhitung bekerja 1/2 hari.
+                            </p>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-sky-50/70 border border-sky-200/80 text-xs text-sky-900 space-y-1.5">
+                            <div class="font-bold flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                </svg>
+                                <span>Pengaman Otomatis (Anti Salah Potong)</span>
+                            </div>
+                            <p class="text-sky-800 leading-relaxed">
+                                Sistem hanya menghitung status 1/2 hari apabila absen memiliki <strong>jadwal shift</strong> dan karyawan sudah melakukan <strong>absen masuk &amp; absen pulang</strong>. Karyawan yang lupa/belum absen pulang tidak akan otomatis dipotong.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Opsi Perlakuan Tunjangan Harian -->
+                    <div class="space-y-3">
+                        <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            Perlakuan Tunjangan Harian (Uang Makan / Transport) Saat Kerja 1/2 Hari:
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div
+                                v-for="opt in halfDayAllowanceOptions"
+                                :key="opt.value"
+                                @click="$can('company_settings', 'edit') && (form.half_day_allowance_mode = opt.value)"
+                                class="relative p-4 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between select-none"
+                                :class="[
+                                    form.half_day_allowance_mode === opt.value
+                                        ? 'border-emerald-500 bg-emerald-50/40 ring-2 ring-emerald-500/20 shadow-xs'
+                                        : 'border-slate-200 bg-white',
+                                    $can('company_settings', 'edit') ? 'cursor-pointer hover:border-slate-300 hover:bg-slate-50/50' : 'cursor-default opacity-85'
+                                ]"
+                            >
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <span
+                                            class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                                            :class="form.half_day_allowance_mode === opt.value ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+                                        >
+                                            {{ opt.badge }}
+                                        </span>
+                                        <span
+                                            class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0"
+                                            :class="form.half_day_allowance_mode === opt.value ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300'"
+                                        >
+                                            <span v-if="form.half_day_allowance_mode === opt.value" class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                                        </span>
+                                    </div>
+                                    <div class="text-sm font-bold text-slate-800 leading-snug">{{ opt.title }}</div>
+                                    <div class="text-xs text-slate-500 leading-normal">{{ opt.desc }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Info Box Simulasi Perhitungan -->
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Simulasi Perhitungan Gaji Ketika Karyawan Bekerja 1/2 Hari</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600">
+                            <div class="p-3 bg-white rounded-lg border border-slate-200/70 space-y-1">
+                                <div class="font-bold text-slate-900">Karyawan Bulanan &amp; Mingguan</div>
+                                <p class="leading-relaxed">
+                                    Gaji pokok tetap tercatat penuh, lalu muncul baris <strong>Potongan 1/2 Hari</strong> sebesar <span class="font-mono text-emerald-700 font-medium">0,5 &times; (Gaji Pokok / Hari Kerja)</span>.
+                                    <br><span class="text-slate-500">Contoh: Gaji Mingguan Rp 300.000 &divide; {{ form.weekly_working_days || 6 }} hari = Rp {{ Math.round(300000 / (form.weekly_working_days || 6)).toLocaleString('id-ID') }}/hari &rarr; Potongan 1/2 hari = <strong>Rp {{ Math.round(0.5 * (300000 / (form.weekly_working_days || 6))).toLocaleString('id-ID') }}</strong>.</span>
+                                </p>
+                            </div>
+                            <div class="p-3 bg-white rounded-lg border border-slate-200/70 space-y-1">
+                                <div class="font-bold text-slate-900">Karyawan Harian</div>
+                                <p class="leading-relaxed">
+                                    Hari kerja 1/2 hari langsung dibayar <strong>0,5 hari</strong> (<span class="font-mono text-emerald-700 font-medium">50% &times; Upah Harian</span>) tanpa membuat baris potongan tambahan.
+                                    <br><span class="text-slate-500">Contoh: Upah harian Rp 100.000 &rarr; masuk 1/2 hari dibayar <strong>Rp 50.000</strong>.</span>
+                                </p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

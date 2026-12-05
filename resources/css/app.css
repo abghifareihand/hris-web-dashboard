@@ -1379,14 +1379,34 @@ input[type="radio"]:focus {
     background: var(--color-primary-500);
 }
 
-/* Hide scrollbar for sidebar navigation */
+/* Sleek visible scrollbar for sidebar navigation */
 .sidebar-nav {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
 }
 
 .sidebar-nav::-webkit-scrollbar {
-    display: none;
+    width: 5px;
+    display: block;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+    margin-block: 8px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.38);
+    border-radius: 9999px;
+    transition: background-color 0.2s ease;
+}
+
+.sidebar-nav:hover::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.55);
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.75);
 }
 
 /* ============================================

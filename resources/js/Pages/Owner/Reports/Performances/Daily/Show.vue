@@ -22,29 +22,27 @@ const formatDate = (dateStr) => {
     <AppLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <Link
-                        :href="route('owner.reports.performances.daily.index')"
-                        class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                    >
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                        </svg>
-                    </Link>
-                    <div>
-                        <h1 class="text-2xl font-bold text-slate-900">Detail Laporan Kerja Harian</h1>
-                        <p class="text-slate-500 text-sm mt-0.5">
-                            Rincian aktivitas yang dilaporkan oleh <span class="font-semibold text-slate-800">{{ emp.name || report.user?.name }}</span>.
-                        </p>
-                    </div>
-                </div>
+            <div class="flex items-start gap-3.5 sm:gap-4">
                 <Link
                     :href="route('owner.reports.performances.daily.index')"
-                    class="inline-flex items-center gap-2 px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-medium transition-colors"
+                    class="group inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50 shadow-xs transition-all shrink-0 mt-0.5"
+                    title="Kembali ke Daftar Laporan Kerja Harian"
                 >
-                    Kembali
+                    <svg
+                        class="w-5 h-5 transition-transform duration-200 group-hover:-translate-x-0.5"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
                 </Link>
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900">Detail Laporan Kerja Harian</h1>
+                    <p class="text-slate-500 text-sm mt-0.5">
+                        Rincian aktivitas yang dilaporkan oleh <span class="font-semibold text-slate-800">{{ emp.name || report.user?.name }}</span>.
+                    </p>
+                </div>
             </div>
 
             <!-- Employee Info Banner -->

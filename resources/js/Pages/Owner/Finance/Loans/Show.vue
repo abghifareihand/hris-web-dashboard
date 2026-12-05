@@ -15,8 +15,46 @@ const isConfirmModalOpen = ref(false)
 const selectedInstallment = ref(null)
 const selectedIndex = ref(0)
 const isDeleteModalOpen = ref(false)
+const isSettleAllModalOpen = ref(false)
+const isCancelModalOpen = ref(false)
 const isProcessing = ref(false)
 const isDeleting = ref(false)
+const isSettling = ref(false)
+const isCancelling = ref(false)
+const cancelReason = ref('')
+
+const executeCancelLoan = () => {
+    isCancelling.value = true
+    router.patch(
+        route('owner.finance.loans.cancel', props.loan.id),
+        { reason: cancelReason.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                cancelReason.value = ''
+            },
+            onFinish: () => {
+                isCancelling.value = false
+                isCancelModalOpen.value = false
+            },
+        }
+    )
+}
+
+const executeSettleAll = () => {
+    isSettling.value = true
+    router.patch(
+        route('owner.finance.loans.settle', props.loan.id),
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                isSettling.value = false
+                isSettleAllModalOpen.value = false
+            },
+        }
+    )
+}
 
 const executeDelete = () => {
     isDeleting.value = true
@@ -106,7 +144,11 @@ const totalCount = computed(() => {
 })
 
 const unpaidCount = computed(() => {
-    return Math.max(0, totalCount.value - paidCount.value)
+    return props.loan?.installments?.filter(i => i.status !== 'paid').length || 0
+})
+
+const canCancelLoan = computed(() => {
+    return props.loan?.status === 'approved' && paidCount.value === 0
 })
 
 const progressPercentage = computed(() => {
@@ -162,22 +204,44 @@ const monthlyInstallment = computed(() => {
                             <Badge v-else-if="loan.status === 'rejected'" variant="danger">Ditolak</Badge>
                             <Badge v-else variant="danger">{{ loan.status }}</Badge>
                         </div>
-                        <p class="text-xs sm:text-sm text-slate-500 flex flex-wrap items-center gap-2">
-                            <span class="font-medium text-slate-700">{{ loan.employee?.name || '-' }}</span>
-                            <span class="text-slate-300">•</span>
-                            <span class="font-mono text-slate-600">{{ loan.employee?.nip || '-' }}</span>
-                            <span class="text-slate-300">•</span>
-                            <span>Tanggal Pinjaman: {{ formatDate(loan.date) }}</span>
+                        <p class="text-xs sm:text-sm text-slate-500">
+                            Pantau rincian pinjaman, jadwal cicilan, dan status pelunasan.
                         </p>
                     </div>
                 </div>
 
                 <!-- Action Button -->
-                <div v-if="['rejected', 'cancelled'].includes(loan.status) && $can('loans', 'delete')" class="flex items-center gap-2.5 shrink-0">
+                <div v-if="loan.status === 'approved' && (unpaidCount > 0 || canCancelLoan) && $can('loans', 'edit')" class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                        v-if="canCancelLoan"
+                        type="button"
+                        @click="isCancelModalOpen = true"
+                        class="inline-flex items-center gap-2 h-10 px-4 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        <span>Batalkan Pinjaman</span>
+                    </button>
+
+                    <Button
+                        v-if="unpaidCount > 0"
+                        type="button"
+                        variant="primary"
+                        class="shadow-xs cursor-pointer"
+                        @click="isSettleAllModalOpen = true"
+                    >
+                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Lunasi Semua Sisa</span>
+                    </Button>
+                </div>
+                <div v-else-if="['rejected', 'cancelled'].includes(loan.status) && $can('loans', 'delete')" class="flex items-center gap-2.5 shrink-0">
                     <button
                         type="button"
                         @click="isDeleteModalOpen = true"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                        class="inline-flex items-center gap-2 h-10 px-4 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition cursor-pointer"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -279,8 +343,8 @@ const monthlyInstallment = computed(() => {
                             <div class="text-base font-bold text-slate-900 truncate">
                                 {{ loan.employee?.name }}
                             </div>
-                            <div class="text-xs text-slate-500 font-mono mt-0.5">
-                                NIP: {{ loan.employee?.nip }}
+                            <div v-if="loan.employee?.nip" class="text-xs text-slate-500 font-mono mt-0.5">
+                                NIP: {{ loan.employee.nip }}
                             </div>
                             <div class="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-1.5">
                                 <span class="font-medium text-slate-700">{{ loan.employee?.position?.name || '-' }}</span>
@@ -300,9 +364,9 @@ const monthlyInstallment = computed(() => {
                             </span>
                         </div>
                         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/60">
-                            <span class="text-slate-500 block">Dibuat Pada:</span>
-                            <span class="font-medium text-slate-800 text-xs mt-1 block">
-                                {{ formatDateTime(loan.created_at) }}
+                            <span class="text-slate-500 block">Tanggal Pinjaman:</span>
+                            <span class="font-bold text-slate-900 text-sm mt-0.5 block">
+                                {{ formatDate(loan.date) }}
                             </span>
                         </div>
                     </div>
@@ -451,6 +515,11 @@ const monthlyInstallment = computed(() => {
                                     <span v-else class="text-xs text-slate-400">-</span>
                                 </td>
                             </tr>
+                            <tr v-if="!loan.installments || loan.installments.length === 0">
+                                <td colspan="6" class="px-6 py-8 text-center text-xs text-slate-500 italic">
+                                    {{ loan.status === 'cancelled' ? 'Jadwal cicilan telah dibersihkan karena pinjaman dibatalkan.' : 'Belum ada jadwal angsuran cicilan.' }}
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -575,6 +644,127 @@ const monthlyInstallment = computed(() => {
                         :loading="isDeleting"
                     >
                         Ya, Hapus
+                    </Button>
+                </div>
+            </div>
+        </Modal>
+
+        <!-- Modal Pelunasan Semua Sisa -->
+        <Modal
+            :show="isSettleAllModalOpen"
+            title="Konfirmasi Pelunasan Sekaligus"
+            maxWidth="md"
+            @close="isSettleAllModalOpen = false"
+        >
+            <div class="space-y-4">
+                <div class="p-4 rounded-xl flex items-start gap-3 border text-xs leading-relaxed bg-emerald-50 text-emerald-900 border-emerald-200">
+                    <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                        Seluruh <strong>{{ unpaidCount }} cicilan tersisa</strong> akan ditandai <strong>LUNAS</strong> sekaligus dan status pinjaman akan otomatis berubah menjadi <strong>Lunas (Paid)</strong>. Pastikan pembayaran pelunasan sudah diterima di luar potongan gaji.
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500">Karyawan:</span>
+                        <span class="font-bold text-slate-900">{{ loan.employee?.name }}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500">Sisa Cicilan:</span>
+                        <span class="font-semibold text-slate-800">{{ unpaidCount }} dari {{ totalCount }} {{ loan.tenor_unit || 'Bulan' }}</span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-sm">
+                        <span class="font-medium text-slate-600">Total Sisa Pelunasan:</span>
+                        <span class="font-bold text-emerald-700 font-mono text-base">
+                            {{ formatCurrency(remainingAmount) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                    <Button
+                        variant="secondary"
+                        :disabled="isSettling"
+                        @click="isSettleAllModalOpen = false"
+                    >
+                        Batal
+                    </Button>
+                    <Button
+                        variant="primary"
+                        :loading="isSettling"
+                        :disabled="isSettling"
+                        @click="executeSettleAll"
+                    >
+                        Ya, Lunasi Semua
+                    </Button>
+                </div>
+            </div>
+        </Modal>
+
+        <!-- Modal Pembatalan Pinjaman -->
+        <Modal
+            :show="isCancelModalOpen"
+            title="Konfirmasi Pembatalan Pinjaman"
+            maxWidth="md"
+            @close="isCancelModalOpen = false"
+        >
+            <div class="space-y-4">
+                <div class="p-4 rounded-xl flex items-start gap-3 border text-xs leading-relaxed bg-rose-50 text-rose-900 border-rose-200">
+                    <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <div>
+                        Pinjaman yang berstatus <strong>Sedang Berjalan</strong> akan diubah menjadi <strong>Dibatalkan</strong> dan seluruh jadwal cicilan akan dihapus agar tidak terpotong pada penggajian berikutnya.
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500">Karyawan:</span>
+                        <span class="font-bold text-slate-900">{{ loan.employee?.name }}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500">Cicilan Terbayar:</span>
+                        <span class="font-semibold text-slate-800">{{ paidCount }} dari {{ totalCount }} {{ loan.tenor_unit || 'Bulan' }}</span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between text-sm">
+                        <span class="font-medium text-slate-600">Nominal Pinjaman:</span>
+                        <span class="font-bold text-rose-700 font-mono text-base">
+                            {{ formatCurrency(loan.amount) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Alasan Pembatalan <span class="font-normal text-slate-400">(Opsional)</span>
+                    </label>
+                    <textarea
+                        v-model="cancelReason"
+                        rows="2"
+                        maxlength="500"
+                        placeholder="Contoh: Karyawan membatalkan pengajuan pinjaman sebelum pencairan"
+                        class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none transition"
+                    ></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                    <Button
+                        variant="secondary"
+                        :disabled="isCancelling"
+                        @click="isCancelModalOpen = false"
+                    >
+                        Kembali
+                    </Button>
+                    <Button
+                        variant="danger"
+                        :loading="isCancelling"
+                        :disabled="isCancelling"
+                        @click="executeCancelLoan"
+                    >
+                        Ya, Batalkan Pinjaman
                     </Button>
                 </div>
             </div>

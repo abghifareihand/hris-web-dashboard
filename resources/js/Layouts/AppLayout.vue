@@ -15,6 +15,11 @@ const userRoleLabel = computed(() => {
     if (role === 'admin') return 'Super Admin';
     return role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Pengguna';
 });
+const shortUserName = computed(() => {
+    const raw = (authUser.value?.name || '').trim();
+    if (!raw) return 'Company User';
+    return raw.split(/\s+/).slice(0, 2).join(' ');
+});
 
 const breadcrumbs = computed(() => {
     const currentRoute = (pattern) => {
@@ -969,11 +974,17 @@ const logout = () => {
                                 />
                                 <span v-else>{{ authUser?.name?.charAt(0).toUpperCase() || 'U' }}</span>
                             </div>
-                            <div class="hidden md:block text-left">
-                                <p class="text-sm font-medium text-slate-900 leading-tight">{{ authUser?.name || 'Company User' }}</p>
-                                <p class="text-xs text-slate-500 leading-tight mt-0.5">{{ userRoleLabel }}</p>
+                            <div class="hidden md:block text-left max-w-[150px]" :title="authUser?.name || 'Company User'">
+                                <p class="text-sm font-medium text-slate-900 leading-tight truncate">{{ shortUserName }}</p>
+                                <p class="text-xs text-slate-500 leading-tight mt-0.5 truncate">{{ userRoleLabel }}</p>
                             </div>
-                            <svg class="w-4 h-4 text-slate-400 hidden md:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg
+                                class="w-4 h-4 hidden md:block transition-transform duration-200"
+                                :class="isUserDropdownOpen ? 'rotate-180 text-slate-600' : 'text-slate-400'"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                             </svg>
                         </button>
