@@ -70,7 +70,7 @@ const submit = () => {
             <div>
                 <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Edit Profil Saya</h1>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                    Perbarui nama lengkap, alamat email kontak, serta foto profil akun Owner Anda.
+                    Perbarui nama lengkap, alamat email kontak, serta foto profil akun Anda.
                 </p>
             </div>
         </div>
@@ -206,19 +206,6 @@ const submit = () => {
                             placeholder="Alamat lengkap tempat tinggal Anda saat ini..."
                             :error="form.errors.address"
                         />
-                    </div>
-
-                    <!-- Informasi Perusahaan Link Info -->
-                    <div v-if="company" class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
-                        <div class="flex items-center gap-2.5">
-                            <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                            </svg>
-                            <span>Perusahaan Terafiliasi: <strong class="text-slate-800">{{ company.name }}</strong></span>
-                        </div>
-                        <Link :href="route('owner.management.company.profile.index')" class="text-emerald-700 hover:text-emerald-800 font-semibold hover:underline shrink-0">
-                            Ubah Data Perusahaan &rarr;
-                        </Link>
                     </div>
                 </div>
 

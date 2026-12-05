@@ -107,7 +107,7 @@ const getTierRateTextClass = (tier) => {
 
 <template>
     <AppLayout>
-        <Head title="Pajak Penghasilan (PPh 21) & PTKP - Frans HRIS" />
+        <Head title="Pajak Penghasilan (PPh 21) & PTKP" />
 
         <div class="space-y-6">
             <!-- Header Halaman -->

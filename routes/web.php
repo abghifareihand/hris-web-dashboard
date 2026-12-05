@@ -33,19 +33,6 @@ use App\Http\Controllers\Web\Owner\Reports\AttendanceController as OwnerAttendan
 use App\Http\Controllers\Web\Owner\Reports\PerformanceController as OwnerPerformanceReportController;
 use App\Http\Controllers\Web\Owner\AnnouncementController as OwnerAnnouncementController;
 use App\Http\Controllers\Web\Owner\FeedbackController as OwnerFeedbackController;
-use App\Http\Controllers\Web\Employee\DashboardController as EmployeeDashboardController;
-use App\Http\Controllers\Web\Employee\AttendanceController as EmployeeAttendanceController;
-use App\Http\Controllers\Web\Employee\ScheduleController as EmployeeScheduleController;
-use App\Http\Controllers\Web\Employee\LeaveController as EmployeeLeaveController;
-use App\Http\Controllers\Web\Employee\OvertimeController as EmployeeOvertimeController;
-use App\Http\Controllers\Web\Employee\ReimbursementController as EmployeeReimbursementController;
-use App\Http\Controllers\Web\Employee\LoanController as EmployeeLoanController;
-use App\Http\Controllers\Web\Employee\PayrollController as EmployeePayrollController;
-use App\Http\Controllers\Web\Employee\ThrController as EmployeeThrController;
-use App\Http\Controllers\Web\Employee\ProfileController as EmployeeProfileController;
-use App\Http\Controllers\Web\Employee\CompanyController as EmployeeCompanyController;
-use App\Http\Controllers\Web\Employee\AnnouncementController as EmployeeAnnouncementController;
-use App\Http\Controllers\Web\Employee\FeedbackController as EmployeeFeedbackController;
 
 /*
 |--------------------------------------------------------------------------
@@ -333,79 +320,6 @@ Route::middleware('auth')->group(function () {
         // Feedbacks (Kritik & Saran Karyawan - Protected by 'feedbacks')
         Route::resource('feedbacks', OwnerFeedbackController::class)->only(['index', 'show', 'destroy'])->middleware('permission:feedbacks');
     });
-
-    // =========================================================================
-    // Employee Routes
-    // =========================================================================
-    Route::middleware('role:employee')->prefix('employee')->name('employee.')->group(function () {
-        Route::get('/dashboard', [EmployeeDashboardController::class, 'index'])->name('dashboard');
-
-        // Attendances (Riwayat & Statistik Presensi Pribadi - Tanpa tombol absen web)
-        Route::get('/attendances', [EmployeeAttendanceController::class, 'index'])->name('attendances.index');
-
-        // Announcements (Pengumuman Resmi Perusahaan)
-        Route::get('/announcements', [EmployeeAnnouncementController::class, 'index'])->name('announcements.index');
-        Route::get('/announcements/{id}', [EmployeeAnnouncementController::class, 'show'])->name('announcements.show');
-
-        // Schedules
-        Route::prefix('schedules')->name('schedules.')->group(function () {
-            Route::get('/work', [EmployeeScheduleController::class, 'work'])->name('work.index');
-            Route::get('/swap-personal', [EmployeeScheduleController::class, 'swapPersonal'])->name('swap-personal.index');
-            Route::post('/swap-personal', [EmployeeScheduleController::class, 'storePersonalSwap'])->name('swap-personal.store');
-            Route::get('/swap-team', [EmployeeScheduleController::class, 'swapTeam'])->name('swap-team.index');
-            Route::post('/swap-team', [EmployeeScheduleController::class, 'storeTeamSwap'])->name('swap-team.store');
-        });
-
-        // Leaves
-        Route::prefix('leaves')->name('leaves.')->group(function () {
-            Route::get('/', [EmployeeLeaveController::class, 'index'])->name('index');
-            Route::post('/', [EmployeeLeaveController::class, 'store'])->name('store');
-            Route::get('/balances', [EmployeeLeaveController::class, 'balances'])->name('balances');
-        });
-
-        // Overtimes
-        Route::prefix('overtimes')->name('overtimes.')->group(function () {
-            Route::get('/', [EmployeeOvertimeController::class, 'index'])->name('index');
-            Route::post('/', [EmployeeOvertimeController::class, 'store'])->name('store');
-            Route::post('/{id}/cancel', [EmployeeOvertimeController::class, 'cancel'])->name('cancel');
-        });
-
-        // Reimbursements
-        Route::prefix('reimbursements')->name('reimbursements.')->group(function () {
-            Route::get('/', [EmployeeReimbursementController::class, 'index'])->name('index');
-            Route::post('/', [EmployeeReimbursementController::class, 'store'])->name('store');
-            Route::post('/{id}/cancel', [EmployeeReimbursementController::class, 'cancel'])->name('cancel');
-        });
-
-        // Loans
-        Route::prefix('loans')->name('loans.')->group(function () {
-            Route::get('/', [EmployeeLoanController::class, 'index'])->name('index');
-            Route::post('/', [EmployeeLoanController::class, 'store'])->name('store');
-            Route::post('/{id}/cancel', [EmployeeLoanController::class, 'cancel'])->name('cancel');
-        });
-
-        // Feedbacks (Kritik & Saran Karyawan)
-        Route::prefix('feedbacks')->name('feedbacks.')->group(function () {
-            Route::get('/', [EmployeeFeedbackController::class, 'index'])->name('index');
-            Route::post('/', [EmployeeFeedbackController::class, 'store'])->name('store');
-            Route::delete('/{id}', [EmployeeFeedbackController::class, 'destroy'])->name('destroy');
-        });
-
-        // Payrolls & Payslip PDF Download
-        Route::get('/payrolls', [EmployeePayrollController::class, 'index'])->name('payrolls.index');
-        Route::get('/payrolls/{id}/download', [EmployeePayrollController::class, 'downloadPdf'])->name('payrolls.download');
-
-        // Tunjangan Hari Raya (THR)
-        Route::get('/thr', [EmployeeThrController::class, 'index'])->name('thr.index');
-        Route::get('/thr/{id}/download', [EmployeeThrController::class, 'downloadPdf'])->name('thr.download');
-
-        // Profile & Security
-        Route::get('/profile', [EmployeeProfileController::class, 'index'])->name('profile.index');
-        Route::get('/profile/edit', [EmployeeProfileController::class, 'edit'])->name('profile.edit');
-        Route::match(['put', 'post'], '/profile', [EmployeeProfileController::class, 'update'])->name('profile.update');
-        Route::get('/profile/password', [EmployeeProfileController::class, 'password'])->name('profile.password');
-        Route::put('/profile/password', [EmployeeProfileController::class, 'changePassword'])->name('profile.password.update');
-    });
 });
 
 // =========================================================================
@@ -427,4 +341,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
     });
+});
+
+// Fallback route for 404 Not Found
+Route::fallback(function () {
+    return \Inertia\Inertia::render('Errors/404')
+        ->toResponse(request())
+        ->setStatusCode(404);
 });

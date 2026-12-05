@@ -268,7 +268,7 @@ const executeDelete = () => {
                     <td class="px-5 py-3.5 whitespace-nowrap">
                         <span
                             v-if="pos.branches && pos.branches.length > 0"
-                            class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200/80"
+                            class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80"
                         >
                             {{ pos.branches.length }} Cabang
                         </span>

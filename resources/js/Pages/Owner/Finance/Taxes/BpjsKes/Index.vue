@@ -82,7 +82,7 @@ const submit = () => {
 
 <template>
     <AppLayout>
-        <Head title="Pengaturan BPJS Kesehatan - Frans HRIS" />
+        <Head title="Pengaturan BPJS Kesehatan" />
 
         <div class="space-y-6">
             <!-- Header Halaman -->

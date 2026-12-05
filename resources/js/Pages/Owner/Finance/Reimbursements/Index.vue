@@ -162,7 +162,7 @@ const getAttachmentUrl = (path) => {
 </script>
 
 <template>
-    <Head title="Manajemen Data Klaim Biaya - Frans HRIS" />
+    <Head title="Manajemen Data Klaim Biaya" />
 
     <div class="space-y-6">
         <!-- Header -->

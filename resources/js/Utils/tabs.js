@@ -10,9 +10,3 @@ export const getPerformanceReportTabs = () => [
     { name: 'Performa Karyawan', href: route('owner.reports.performances.employee.index'), active: route().current('owner.reports.performances.employee.*') },
     { name: 'Performa Cabang', href: route('owner.reports.performances.branch.index'), active: route().current('owner.reports.performances.branch.*') },
 ];
-
-export const getScheduleTabs = () => [
-    { name: 'Jadwal Kerja', href: route('employee.schedules.work.index'), active: route().current('employee.schedules.work.*') },
-    { name: 'Tukar Jadwal Personal', href: route('employee.schedules.swap-personal.index'), active: route().current('employee.schedules.swap-personal.*') },
-    { name: 'Tukar Jadwal Tim (Rekan)', href: route('employee.schedules.swap-team.index'), active: route().current('employee.schedules.swap-team.*') },
-];

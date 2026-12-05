@@ -89,7 +89,7 @@ const formatCurrency = (val) => {
 
 <template>
     <AppLayout>
-        <Head :title="`Detail THR ${thr.code} - Frans HRIS`" />
+        <Head :title="`Detail THR ${thr.code}`" />
 
         <div class="space-y-6">
             <!-- Header Halaman -->

@@ -107,7 +107,7 @@ const deductionBreakdown = computed(() => {
 
 <template>
     <AppLayout>
-        <Head :title="`Rincian Gaji ${item.employee?.name} - ${company?.name_company || 'HRIS'}`" />
+        <Head :title="`Rincian Gaji ${item.employee?.name}`" />
 
         <div class="space-y-6">
             <!-- Header (Full Width) -->

@@ -2,12 +2,30 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { usePage, Link, router } from '@inertiajs/vue3';
 import OwnerSidebar from '@/Layouts/Sidebars/OwnerSidebar.vue';
-import EmployeeSidebar from '@/Layouts/Sidebars/EmployeeSidebar.vue';
 import AdminSidebar from '@/Layouts/Sidebars/AdminSidebar.vue';
+import { getBreadcrumbs } from '@/Utils/breadcrumbs';
 
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user);
 const companyName = computed(() => authUser.value?.company?.name || authUser.value?.company?.name_company || '');
+const userRoleLabel = computed(() => {
+    const role = authUser.value?.role;
+    if (role === 'owner') return 'Owner';
+    if (role === 'employee') return 'Karyawan';
+    if (role === 'admin') return 'Super Admin';
+    return role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Pengguna';
+});
+
+const breadcrumbs = computed(() => {
+    const currentRoute = (pattern) => {
+        try {
+            return typeof route === 'function' && route().current && route().current(pattern);
+        } catch (e) {
+            return false;
+        }
+    };
+    return getBreadcrumbs(currentRoute, page.component);
+});
 
 const dynamicUnreadCount = ref(page.props.auth?.unreadNotificationsCount ?? 0);
 const dynamicRecentNotifications = ref(page.props.auth?.recentNotifications ?? []);
@@ -719,15 +737,6 @@ const logout = () => {
             :app-name="appName"
             @close="sidebarOpen = false"
         />
-        <EmployeeSidebar
-            v-else-if="route().current('employee.*')"
-            :sidebar-open="sidebarOpen"
-            :desktop-sidebar-open="desktopSidebarOpen"
-            :auth-user="authUser"
-            :company-name="companyName"
-            :app-name="appName"
-            @close="sidebarOpen = false"
-        />
         <OwnerSidebar
             v-else
             :sidebar-open="sidebarOpen"
@@ -765,9 +774,42 @@ const logout = () => {
                         </svg>
                     </button>
 
-                    <div class="flex items-center gap-2 text-sm text-slate-700 font-medium">
+                    <div class="flex items-center gap-2 text-sm text-slate-700 font-medium min-w-0">
                         <slot name="header">
-                            <span>Dashboard</span>
+                            <nav class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm" aria-label="Breadcrumb">
+                                <template v-for="(item, idx) in breadcrumbs" :key="idx">
+                                    <svg
+                                        v-if="idx > 0"
+                                        class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                    </svg>
+
+                                    <Link
+                                        v-if="item.href && idx < breadcrumbs.length - 1"
+                                        :href="item.href"
+                                        class="text-slate-500 hover:text-slate-900 transition-colors hidden sm:inline"
+                                    >
+                                        {{ item.label }}
+                                    </Link>
+                                    <span
+                                        v-else-if="idx < breadcrumbs.length - 1"
+                                        class="text-slate-500 hidden sm:inline"
+                                    >
+                                        {{ item.label }}
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="text-slate-900 font-semibold tracking-tight truncate max-w-[200px] sm:max-w-none"
+                                    >
+                                        {{ item.label }}
+                                    </span>
+                                </template>
+                            </nav>
                         </slot>
                     </div>
                 </div>
@@ -929,7 +971,7 @@ const logout = () => {
                             </div>
                             <div class="hidden md:block text-left">
                                 <p class="text-sm font-medium text-slate-900 leading-tight">{{ authUser?.name || 'Company User' }}</p>
-                                <p class="text-xs text-slate-500 capitalize leading-tight mt-0.5">{{ authUser?.role || 'HRD' }}</p>
+                                <p class="text-xs text-slate-500 leading-tight mt-0.5">{{ userRoleLabel }}</p>
                             </div>
                             <svg class="w-4 h-4 text-slate-400 hidden md:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -961,17 +1003,17 @@ const logout = () => {
                                             {{ companyName }}
                                         </span>
                                         <span
-                                            class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded capitalize"
+                                            class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded"
                                             :class="authUser?.role === 'admin' ? 'bg-orange-100 text-orange-800 border border-orange-200' : 'bg-slate-100 text-slate-600'"
                                         >
-                                            {{ authUser?.role === 'admin' ? 'Super Admin' : (authUser?.role || 'Owner') }}
+                                            {{ userRoleLabel }}
                                         </span>
                                     </div>
                                 </div>
 
                                 <!-- Menu Links -->
                                 <div class="py-1">
-                                    <template v-if="authUser?.role === 'owner'">
+                                    <template v-if="authUser?.role !== 'admin'">
                                         <Link
                                             :href="route('owner.profile.index')"
                                             @click="isUserDropdownOpen = false"
@@ -1006,42 +1048,6 @@ const logout = () => {
                                             <span>Ganti Kata Sandi</span>
                                         </Link>
                                     </template>
-                                    <Link
-                                        v-else-if="authUser?.role === 'employee'"
-                                        :href="route('employee.profile.index')"
-                                        @click="isUserDropdownOpen = false"
-                                        class="dropdown-item"
-                                        :class="{ 'active': route().current('employee.profile.index') }"
-                                    >
-                                        <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                        </svg>
-                                        <span>Profil Saya</span>
-                                    </Link>
-                                    <Link
-                                        v-if="authUser?.role === 'employee'"
-                                        :href="route('employee.profile.edit')"
-                                        @click="isUserDropdownOpen = false"
-                                        class="dropdown-item"
-                                        :class="{ 'active': route().current('employee.profile.edit') }"
-                                    >
-                                        <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                        </svg>
-                                        <span>Edit Profil</span>
-                                    </Link>
-                                    <Link
-                                        v-if="authUser?.role === 'employee'"
-                                        :href="route('employee.profile.password')"
-                                        @click="isUserDropdownOpen = false"
-                                        class="dropdown-item"
-                                        :class="{ 'active': route().current('employee.profile.password*') }"
-                                    >
-                                        <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                                        </svg>
-                                        <span>Ganti Kata Sandi</span>
-                                    </Link>
                                 </div>
 
                                 <div class="dropdown-divider"></div>

@@ -70,18 +70,6 @@ const permissions = computed(() => {
                     </p>
                 </div>
             </div>
-
-            <!-- Action Buttons -->
-            <div class="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
-                <Link :href="route('owner.management.company.positions.edit', position.id)">
-                    <Button variant="primary" size="md">
-                        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                        Edit Jabatan
-                    </Button>
-                </Link>
-            </div>
         </div>
 
         <!-- Cakupan Akses Data (Cabang & Divisi) -->
@@ -100,7 +88,10 @@ const permissions = computed(() => {
                             <p class="text-xs text-slate-400 mt-0.5">Cabang yang dapat diakses jabatan ini</p>
                         </div>
                     </div>
-                    <span v-if="position.branches && position.branches.length > 0" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                    <span
+                        v-if="position.branches && position.branches.length > 0"
+                        class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                    >
                         {{ position.branches.length }} Cabang
                     </span>
                     <span v-else class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
@@ -112,9 +103,8 @@ const permissions = computed(() => {
                         <div
                             v-for="branch in position.branches"
                             :key="branch.id"
-                            class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-800 shadow-2xs"
+                            class="flex items-center px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs"
                         >
-                            <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></div>
                             <span class="text-sm font-semibold truncate">{{ branch.name }}</span>
                         </div>
                     </div>
@@ -145,7 +135,10 @@ const permissions = computed(() => {
                             <p class="text-xs text-slate-400 mt-0.5">Divisi yang dapat diakses jabatan ini</p>
                         </div>
                     </div>
-                    <span v-if="position.divisions && position.divisions.length > 0" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                    <span
+                        v-if="position.divisions && position.divisions.length > 0"
+                        class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                    >
                         {{ position.divisions.length }} Divisi
                     </span>
                     <span v-else class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
@@ -157,9 +150,8 @@ const permissions = computed(() => {
                         <div
                             v-for="division in position.divisions"
                             :key="division.id"
-                            class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-800 shadow-2xs"
+                            class="flex items-center px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs"
                         >
-                            <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></div>
                             <span class="text-sm font-semibold truncate">{{ division.name }}</span>
                         </div>
                     </div>

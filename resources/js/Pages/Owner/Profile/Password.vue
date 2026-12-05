@@ -45,7 +45,7 @@ const submit = () => {
             <div>
                 <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Ganti Kata Sandi</h1>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                    Perbarui kata sandi akun Owner Anda secara berkala demi menjaga keamanan data perusahaan dan sistem HRIS.
+                    Perbarui kata sandi akun Anda secara berkala demi menjaga keamanan akun dan sistem HRIS.
                 </p>
             </div>
         </div>

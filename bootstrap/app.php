@@ -71,5 +71,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 $fallbackRoute = ($role === 'owner') ? 'owner.dashboard' : (($role === 'admin') ? 'admin.dashboard' : 'employee.dashboard');
                 return redirect()->route($fallbackRoute)->with('error', 'Data yang Anda akses tidak ditemukan atau telah dihapus.');
             }
+
+            return \Inertia\Inertia::render('Errors/404')
+                ->toResponse($request)
+                ->setStatusCode(404);
         });
     })->create();

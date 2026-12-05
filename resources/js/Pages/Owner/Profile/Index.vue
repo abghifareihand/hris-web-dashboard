@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Badge from '@/Components/UI/Badge.vue';
@@ -16,6 +17,20 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+});
+
+const roleLabel = computed(() => {
+    if (props.user?.role === 'owner') return 'Owner';
+    if (props.user?.role === 'employee') return 'Karyawan';
+    if (props.user?.role === 'admin') return 'Super Admin';
+    return props.user?.role ? props.user.role.charAt(0).toUpperCase() + props.user.role.slice(1) : 'Pengguna';
+});
+
+const roleBadgeVariant = computed(() => {
+    if (props.user?.role === 'owner') return 'success';
+    if (props.user?.role === 'employee') return 'primary';
+    if (props.user?.role === 'admin') return 'warning';
+    return 'neutral';
 });
 
 const formatDate = (dateStr) => {
@@ -49,8 +64,8 @@ const formatDate = (dateStr) => {
                 <div>
                     <div class="flex items-center gap-2.5">
                         <h1 class="text-xl sm:text-2xl font-bold text-slate-900">{{ user?.name }}</h1>
-                        <Badge variant="success" size="sm">
-                            Owner / HRD
+                        <Badge :variant="roleBadgeVariant" size="sm">
+                            {{ roleLabel }}
                         </Badge>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-x-2">
@@ -77,8 +92,12 @@ const formatDate = (dateStr) => {
                             </svg>
                         </div>
                         <div>
-                            <h2 class="text-base font-bold text-slate-900">Informasi Akun Pemilik</h2>
-                            <p class="text-xs text-slate-500">Data akun yang digunakan untuk mengelola sistem HRIS</p>
+                            <h2 class="text-base font-bold text-slate-900">
+                                {{ user?.role === 'owner' ? 'Informasi Akun Pemilik' : 'Informasi Akun Karyawan' }}
+                            </h2>
+                            <p class="text-xs text-slate-500">
+                                {{ user?.role === 'owner' ? 'Data akun yang digunakan untuk mengelola sistem HRIS' : 'Data akun pribadi yang terdaftar dalam sistem HRIS' }}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -115,8 +134,8 @@ const formatDate = (dateStr) => {
                         <div>
                             <span class="text-xs text-slate-500 block">Hak Akses / Peran</span>
                             <div class="mt-1">
-                                <Badge variant="primary" size="sm">
-                                    Administrator Utama (Owner)
+                                <Badge :variant="roleBadgeVariant" size="sm">
+                                    {{ roleLabel }}
                                 </Badge>
                             </div>
                         </div>
@@ -145,7 +164,7 @@ const formatDate = (dateStr) => {
                         </div>
                         <div>
                             <h2 class="text-base font-bold text-slate-900">Perusahaan Terafiliasi</h2>
-                            <p class="text-xs text-slate-500">Perusahaan yang terhubung dengan akun owner Anda</p>
+                            <p class="text-xs text-slate-500">Perusahaan yang terhubung dengan akun Anda</p>
                         </div>
                     </div>
                 </div>
@@ -169,15 +188,6 @@ const formatDate = (dateStr) => {
                     <div>
                         <span class="text-xs text-slate-500 block">Alamat Kantor</span>
                         <span class="text-sm font-semibold text-slate-800">{{ company?.address || '-' }}</span>
-                    </div>
-
-                    <div class="pt-2">
-                        <Link :href="route('owner.management.company.profile.index')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1">
-                            <span>Kelola profil perusahaan selengkapnya</span>
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                            </svg>
-                        </Link>
                     </div>
                 </div>
             </div>

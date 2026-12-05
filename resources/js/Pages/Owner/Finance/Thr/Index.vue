@@ -56,7 +56,7 @@ const formatCurrency = (val) => {
 
 <template>
     <AppLayout>
-        <Head title="Manajemen Tunjangan Hari Raya (THR) - Frans HRIS" />
+        <Head title="Manajemen Tunjangan Hari Raya (THR)" />
 
         <div class="space-y-6">
             <!-- Header Halaman -->

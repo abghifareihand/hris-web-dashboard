@@ -151,7 +151,7 @@ const getSalaryRatio = (amount, tenor, basicSalary) => {
 </script>
 
 <template>
-    <Head title="Persetujuan Pinjaman - Frans HRIS" />
+    <Head title="Persetujuan Pinjaman" />
 
     <div class="space-y-6">
         <!-- Header -->

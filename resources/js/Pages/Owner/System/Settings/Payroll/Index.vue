@@ -62,7 +62,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Pengaturan Kebijakan Penggajian - Frans HRIS" />
+    <Head title="Pengaturan Kebijakan Penggajian" />
 
     <div class="w-full space-y-6">
         <!-- Page Header -->

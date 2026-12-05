@@ -38,7 +38,7 @@ const fillDemoAdmin = () => {
 </script>
 
 <template>
-    <Head title="Platform Master Login - Super Admin" />
+    <Head title="Login Super Admin" />
 
     <div class="min-h-screen bg-slate-950 flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans antialiased text-slate-100">
         <!-- Ambient Glowing Background - Orange/Amber Theme -->

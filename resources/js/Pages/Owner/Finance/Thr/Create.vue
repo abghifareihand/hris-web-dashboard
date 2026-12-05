@@ -211,7 +211,7 @@ const formatDate = (dateStr) => {
 
 <template>
     <AppLayout>
-        <Head title="Hitung & Generate THR - Frans HRIS" />
+        <Head title="Hitung & Generate THR" />
 
         <div class="space-y-6">
             <!-- Flash Message Banner -->

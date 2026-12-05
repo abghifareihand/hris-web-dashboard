@@ -159,7 +159,7 @@ const formatCurrency = (val) => {
 </script>
 
 <template>
-    <Head title="Persetujuan Klaim Biaya - Frans HRIS" />
+    <Head title="Persetujuan Klaim Biaya" />
 
     <div class="space-y-6">
         <!-- Header -->

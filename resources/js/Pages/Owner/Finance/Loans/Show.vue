@@ -122,7 +122,7 @@ const monthlyInstallment = computed(() => {
 
 <template>
     <AppLayout>
-        <Head :title="`Detail Pinjaman ${loan.employee?.name || ''} - Frans HRIS`" />
+        <Head :title="`Detail Pinjaman ${loan.employee?.name || ''}`" />
 
         <div class="w-full space-y-6">
             <!-- Header Section with Standard Back Button -->

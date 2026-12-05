@@ -167,7 +167,7 @@ const getProgressPercent = (installments) => {
 </script>
 
 <template>
-    <Head title="Manajemen Pinjaman & Kasbon - Frans HRIS" />
+    <Head title="Manajemen Pinjaman & Kasbon" />
 
     <div class="space-y-6">
         <!-- Header -->

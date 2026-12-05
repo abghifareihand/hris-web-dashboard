@@ -109,7 +109,7 @@ const formatCurrency = (val) => {
 </script>
 
 <template>
-    <Head title="Input Pinjaman Baru - Frans HRIS" />
+    <Head title="Input Pinjaman Baru" />
 
     <div class="w-full space-y-6">
         <!-- Header with Back Button -->

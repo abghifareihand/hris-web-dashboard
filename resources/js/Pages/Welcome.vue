@@ -9,13 +9,10 @@ const loginUrl = computed(() => {
     if (!authUser.value) {
         return route('login');
     }
-    if (authUser.value.role === 'owner') {
-        return route('owner.dashboard');
-    }
     if (authUser.value.role === 'admin') {
         return route('admin.dashboard');
     }
-    return route('employee.dashboard');
+    return route('owner.dashboard');
 });
 
 const scrolled = ref(false);
@@ -93,7 +90,7 @@ const plans = [
 
 const faqs = [
     {
-        q: 'Apakah data saya aman di HRIS Web App?',
+        q: 'Apakah data saya aman di Absensi Gaji?',
         a: 'Ya, keamanan data adalah prioritas utama kami. Semua data dienkripsi dengan standar industri (AES-256) dan kami menggunakan server dengan sertifikasi ISO 27001. Kami juga melakukan backup harian dan memiliki disaster recovery plan.',
     },
     {
@@ -109,15 +106,13 @@ const faqs = [
         a: 'Ya, kami menyediakan aplikasi mobile untuk karyawan (Android & iOS). Karyawan bisa melakukan clock in/out dengan GPS dan selfie, ajukan cuti, lihat slip gaji, dan ajukan reimbursement langsung dari HP mereka.',
     },
     {
-        q: 'Bagaimana dukungan pelanggan HRIS Web App?',
+        q: 'Bagaimana dukungan pelanggan Absensi Gaji?',
         a: 'Semua paket mendapat dukungan email dan chat. Paket Professional mendapat prioritas response time, dan Enterprise mendapat dedicated account manager serta phone support. Tim support kami 100% berbahasa Indonesia.',
     },
 ];
 </script>
 
 <template>
-    <Head title="HRIS Web App - Software Payroll & HRIS #1 Indonesia | Kelola Gaji Otomatis" />
-
     <div class="font-sans antialiased bg-white text-secondary-900 selection:bg-primary-500 selection:text-white">
         <!-- Navbar -->
         <nav
@@ -130,7 +125,7 @@ const faqs = [
                     <Link href="/" class="flex items-center gap-2.5 group">
                         <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-10 h-10 object-contain rounded-xl shadow-xs transition-transform duration-200 group-hover:scale-105" />
                         <span class="text-xl font-bold text-slate-900 tracking-tight transition-colors">
-                            HRIS Web App
+                            Absensi Gaji
                         </span>
                     </Link>
 
@@ -497,7 +492,7 @@ const faqs = [
                         Demo Aplikasi
                     </h2>
                     <p class="text-lg text-secondary-600 max-w-2xl mx-auto">
-                        Tonton demo lengkap fitur-fitur HRIS Web App dan cara penggunaannya
+                        Tonton demo lengkap fitur-fitur Absensi Gaji dan cara penggunaannya
                     </p>
                 </div>
 
@@ -505,7 +500,7 @@ const faqs = [
                     <div class="aspect-video">
                         <iframe
                             src="https://www.youtube.com/embed/fOK4I0fk8Wg"
-                            title="HRIS Web App Demo - Event dan Cara Pakainya"
+                            title="Absensi Gaji Demo - Event dan Cara Pakainya"
                             frameborder="0"
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                             referrerpolicy="strict-origin-when-cross-origin"
@@ -659,12 +654,12 @@ const faqs = [
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="grid lg:grid-cols-2 gap-16 items-center">
                     <div>
-                        <span class="inline-block bg-primary-100 text-primary-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">Mengapa HRIS Web App?</span>
+                        <span class="inline-block bg-primary-100 text-primary-700 text-sm font-semibold px-4 py-1.5 rounded-full mb-4">Mengapa Absensi Gaji?</span>
                         <h2 class="text-3xl md:text-4xl font-bold text-secondary-900 mb-6">
                             Software Payroll yang Dibuat Khusus untuk Indonesia
                         </h2>
                         <p class="text-lg text-secondary-600 mb-8">
-                            Berbeda dengan software payroll asing, HRIS Web App dirancang khusus untuk regulasi Indonesia termasuk PPh 21 TER, BPJS Kesehatan & Ketenagakerjaan, THR, dan kepatuhan pajak.
+                            Berbeda dengan software payroll asing, Absensi Gaji dirancang khusus untuk regulasi Indonesia termasuk PPh 21 TER, BPJS Kesehatan & Ketenagakerjaan, THR, dan kepatuhan pajak.
                         </p>
 
                         <div class="space-y-6">
@@ -744,7 +739,7 @@ const faqs = [
                                 </div>
                                 <div>
                                     <div class="flex justify-between text-sm mb-2">
-                                        <span class="text-primary-600 font-semibold">HRIS Web App</span>
+                                        <span class="text-primary-600 font-semibold">Absensi Gaji</span>
                                         <span class="font-bold text-primary-600">15 menit</span>
                                     </div>
                                     <div class="h-3 bg-primary-100 rounded-full">
@@ -805,7 +800,7 @@ const faqs = [
                     <div class="text-center flex-1 max-w-xs">
                         <div class="w-16 h-16 bg-primary-600 text-white rounded-2xl flex items-center justify-center text-2xl font-bold mx-auto mb-6 shadow-md shadow-primary-500/30">3</div>
                         <h3 class="text-xl font-semibold text-secondary-900 mb-3">Undang Tim</h3>
-                        <p class="text-secondary-600 text-sm">Undang karyawan untuk mulai gunakan aplikasi mobile HRIS Web App.</p>
+                        <p class="text-secondary-600 text-sm">Undang karyawan untuk mulai gunakan aplikasi mobile Absensi Gaji.</p>
                     </div>
                 </div>
             </div>
@@ -830,7 +825,7 @@ const faqs = [
                             </svg>
                         </div>
                         <p class="text-secondary-600 mb-6 text-sm leading-relaxed">
-                            "Sebelumnya butuh 2 hari untuk proses gaji 150 karyawan. Sekarang dengan HRIS Web App cuma 30 menit! PPh 21 dan BPJS otomatis terhitung."
+                            "Sebelumnya butuh 2 hari untuk proses gaji 150 karyawan. Sekarang dengan Absensi Gaji cuma 30 menit! PPh 21 dan BPJS otomatis terhitung."
                         </p>
                         <div class="flex items-center gap-3">
                             <div class="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center text-primary-600 font-bold">RS</div>
@@ -1012,7 +1007,7 @@ const faqs = [
                             Siap Tingkatkan Efisiensi HR Anda?
                         </h2>
                         <p class="text-lg text-white/80 mb-8 max-w-xl mx-auto leading-relaxed">
-                            Bergabung dengan 500+ perusahaan yang sudah menghemat waktu dan biaya dengan HRIS Web App.
+                            Bergabung dengan 500+ perusahaan yang sudah menghemat waktu dan biaya dengan Absensi Gaji.
                         </p>
                         <div class="flex flex-col sm:flex-row gap-4 justify-center">
                             <Link
@@ -1042,7 +1037,7 @@ const faqs = [
                     <div class="col-span-2 md:col-span-4 lg:col-span-1">
                         <Link href="/" class="flex items-center gap-2 mb-4">
                             <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-10 h-10 object-contain rounded-xl bg-white/10 p-1" />
-                            <span class="text-xl font-bold">HRIS Web App</span>
+                            <span class="text-xl font-bold">Absensi Gaji</span>
                         </Link>
                         <p class="text-secondary-400 text-sm mb-6">Solusi HR & Payroll terlengkap untuk bisnis Indonesia.</p>
                         <div class="flex gap-3">
@@ -1107,10 +1102,7 @@ const faqs = [
 
                 <!-- Copyright -->
                 <div class="border-t border-secondary-800 mt-12 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <p class="text-secondary-500 text-sm">&copy; {{ new Date().getFullYear() }} HRIS Web App. All rights reserved.</p>
-                    <p class="text-secondary-500 text-sm">
-                        Powered by <a href="https://adrprogramming.com" target="_blank" rel="noopener noreferrer" class="text-primary-400 hover:text-primary-300 transition-colors font-medium">adrprogramming.com</a>
-                    </p>
+                    <p class="text-secondary-500 text-sm">&copy; {{ new Date().getFullYear() }} Absensi Gaji. All rights reserved.</p>
                 </div>
             </div>
         </footer>

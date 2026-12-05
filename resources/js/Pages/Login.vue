@@ -57,7 +57,7 @@ const setCredentials = (email, password) => {
 </script>
 
 <template>
-    <Head title="Masuk - HRIS Web App" />
+    <Head title="Masuk" />
 
     <div class="min-h-screen flex font-sans antialiased text-secondary-900 bg-white">
         <!-- Left Panel - Branding -->
@@ -77,7 +77,7 @@ const setCredentials = (email, password) => {
                 <div>
                     <Link href="/" class="flex items-center gap-3">
                         <img src="/images/logo/logo.png" alt="HRIS Logo" class="w-12 h-12 object-contain rounded-xl bg-white/20 backdrop-blur-sm p-1 shadow" />
-                        <span class="text-2xl font-bold text-white tracking-tight">HRIS Web App</span>
+                        <span class="text-2xl font-bold text-white tracking-tight">Absensi Gaji</span>
                     </Link>
                 </div>
 
@@ -145,16 +145,6 @@ const setCredentials = (email, password) => {
                             </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- Footer -->
-                <div class="flex items-center justify-between pt-6 border-t border-white/10">
-                    <div class="text-primary-200 text-sm">
-                        &copy; {{ new Date().getFullYear() }} HRIS Web App. All rights reserved.
-                    </div>
-                    <a href="https://adrprogramming.com" target="_blank" class="text-white/60 hover:text-white/90 text-sm transition-colors">
-                        Powered by adrprogramming.com
-                    </a>
                 </div>
             </div>
         </div>

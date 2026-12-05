@@ -317,7 +317,7 @@ const getInitials = (name) => {
 
 <template>
     <AppLayout>
-        <Head :title="`Detail Penggajian ${payroll.code} - Frans HRIS`" />
+        <Head :title="`Detail Penggajian ${payroll.code}`" />
 
         <div class="space-y-6">
             <!-- Page Header -->

@@ -71,7 +71,7 @@ const submit = () => {
 
 <template>
     <AppLayout>
-        <Head title="Input Klaim Biaya Baru - Frans HRIS" />
+        <Head title="Input Klaim Biaya Baru" />
 
         <div class="w-full space-y-6">
             <!-- Page Header -->

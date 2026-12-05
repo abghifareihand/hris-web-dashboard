@@ -163,4 +163,33 @@ class WebRbacTest extends TestCase
         $response = $this->get(route('owner.management.leaves.balance.index'));
         $response->assertStatus(200);
     }
+
+    public function test_owner_can_access_dashboard_with_all_permissions()
+    {
+        $this->actingAs($this->ownerUser);
+
+        $response = $this->get(route('owner.dashboard'));
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->component('Owner/Dashboard/Index')
+            ->where('isOwner', true)
+            ->where('permissions.employees', true)
+            ->where('permissions.payrolls', true)
+        );
+    }
+
+    public function test_employee_can_access_dashboard_with_scoped_rbac_permissions()
+    {
+        $this->actingAs($this->employeeUser);
+
+        $response = $this->get(route('owner.dashboard'));
+        $response->assertStatus(200);
+        $response->assertInertia(fn ($page) => $page
+            ->component('Owner/Dashboard/Index')
+            ->where('isOwner', false)
+            ->where('permissions.employees', true) // HR Staff has employees permission
+            ->where('permissions.payrolls', false) // HR Staff has NO payroll permission
+            ->where('formattedPayroll', null) // Financial data hidden!
+        );
+    }
 }

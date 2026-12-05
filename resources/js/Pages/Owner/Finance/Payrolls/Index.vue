@@ -206,7 +206,7 @@ const formatCurrency = (val) => {
 
 <template>
     <AppLayout>
-        <Head title="Manajemen Penggajian - Frans HRIS" />
+        <Head title="Manajemen Penggajian" />
 
         <div class="space-y-6">
             <!-- Header -->

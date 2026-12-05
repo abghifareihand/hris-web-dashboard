@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ScopesDataByPermission;
 use App\Models\Employee;
 use App\Models\Attendance;
 use App\Models\LeaveRequest;
@@ -17,12 +18,15 @@ use App\Models\PendingEmployee;
 use App\Models\SwapPersonal;
 use App\Models\SwapTeam;
 use App\Models\Feedback;
+use App\Models\Holiday;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
+    use ScopesDataByPermission;
+
     public function index()
     {
         $user = auth()->user();
@@ -32,329 +36,357 @@ class DashboardController extends Controller
             abort(403, 'Akses ditolak.');
         }
 
-        $isOwner = $user->isOwner();
+        $isOwner = $user->isOwner() || $user->isAdmin();
 
-        // Karyawan tidak memiliki dashboard eksekutif - arahkan langsung ke menu pertama yang diizinkan
-        if (!$isOwner) {
-            $priorityRoutes = [
-                'employees' => 'owner.management.employees.index',
-                'company_profile' => 'owner.management.company.profile.index',
-                'branches' => 'owner.management.company.branches.index',
-                'divisions' => 'owner.management.company.divisions.index',
-                'positions' => 'owner.management.company.positions.index',
-                'shifts' => 'owner.management.schedules.shifts.index',
-                'holidays' => 'owner.management.schedules.holidays.index',
-                'schedules' => 'owner.management.schedules.work.index',
-                'swap_schedules' => 'owner.management.schedules.swap-personal.index',
-                'leaves' => 'owner.management.leaves.index',
-                'leave_balances' => 'owner.management.leaves.balance.index',
-                'leave_categories' => 'owner.management.leaves.categories.index',
-                'overtimes' => 'owner.management.overtimes.index',
-                'reimbursements' => 'owner.finance.reimbursements.index',
-                'loans' => 'owner.finance.loans.index',
-                'payrolls' => 'owner.finance.payrolls.index',
-                'attendances' => 'owner.reports.attendances.index',
-                'daily_reports' => 'owner.reports.performances.daily.index',
-                'announcements' => 'owner.announcements.index',
-                'feedbacks' => 'owner.feedbacks.index',
-                'settings' => 'owner.management.attendance.settings.index',
-            ];
+        // 1. EVALUASI IZIN BERDASARKAN RBAC
+        $canViewEmployees = $isOwner || $user->hasPermission('employees', 'view', 'web');
+        $canViewAttendances = $isOwner || $user->hasPermission('attendances', 'view', 'web');
+        $canViewLeaves = $isOwner || $user->hasPermission('leaves', 'view', 'web');
+        $canViewPayrolls = $isOwner || $user->hasPermission('payrolls', 'view', 'web');
+        $canViewOvertimes = $isOwner || $user->hasPermission('overtimes', 'view', 'web');
+        $canViewReimbursements = $isOwner || $user->hasPermission('reimbursements', 'view', 'web');
+        $canViewLoans = $isOwner || $user->hasPermission('loans', 'view', 'web');
+        $canViewAnnouncements = $isOwner || $user->hasPermission('announcements', 'view', 'web');
+        $canViewFeedbacks = $isOwner || $user->hasPermission('feedbacks', 'view', 'web');
+        $canViewSchedules = $isOwner || $user->hasPermission('schedules', 'view', 'web');
+        $canViewShifts = $isOwner || $user->hasPermission('shifts', 'view', 'web');
+        $canViewHolidays = $isOwner || $user->hasPermission('holidays', 'view', 'web');
+        $canViewSwaps = $isOwner || $user->hasPermission('swap_schedules', 'view', 'web');
 
-            foreach ($priorityRoutes as $menuKey => $routeName) {
-                if ($user->hasPermission($menuKey, 'view', 'web')) {
-                    return redirect()->route($routeName);
-                }
-            }
+        // Hak persetujuan (approval) - hanya jika memiliki aksi edit pada modul terkait
+        $canApproveEmployees = $isOwner || $user->hasPermission('employees', 'edit', 'web');
+        $canApproveLeaves = $isOwner || $user->hasPermission('leaves', 'edit', 'web');
+        $canApproveOvertimes = $isOwner || $user->hasPermission('overtimes', 'edit', 'web');
+        $canApproveReimbursements = $isOwner || $user->hasPermission('reimbursements', 'edit', 'web');
+        $canApproveLoans = $isOwner || $user->hasPermission('loans', 'edit', 'web');
+        $canApproveSwaps = $isOwner || $user->hasPermission('swap_schedules', 'edit', 'web');
 
-            // Jika belum ada hak akses menu apa pun
-            return Inertia::render('Owner/Dashboard/Index', [
-                'hasAnyWebPermission' => false,
-            ]);
-        }
+        $hasAnyWebPermission = $isOwner || $canViewEmployees || $canViewAttendances || $canViewLeaves
+            || $canViewPayrolls || $canViewOvertimes || $canViewReimbursements || $canViewLoans
+            || $canViewAnnouncements || $canViewFeedbacks || $canViewSchedules || $canViewShifts
+            || $canViewHolidays || $canViewSwaps;
 
         $today = Carbon::today();
         $todayStr = $today->toDateString();
 
-        // 1. STATS UTAMA (4 KARTU ATAS)
-        $totalEmployees = Employee::where('company_id', $company->id)->count();
-        $newEmployeesThisMonth = Employee::where('company_id', $company->id)
-            ->whereYear('joined_at', $today->year)
-            ->whereMonth('joined_at', $today->month)
-            ->count();
+        // Scoping dasar karyawan
+        $empBaseQuery = $this->scopeBranchDivision(Employee::where('company_id', $company->id));
 
-        // Hadir Hari Ini (memiliki jam masuk / status kehadiran)
-        $todayPresentCount = Attendance::where('company_id', $company->id)
-            ->whereDate('date', $todayStr)
-            ->where(function ($q) {
-                $q->whereNotNull('clock_in_time')
-                  ->orWhereIn('attendance_status', ['present', 'good', 'very_good', 'fair', 'late']);
-            })
-            ->count();
-        $attendanceRate = $totalEmployees > 0 ? round(($todayPresentCount / $totalEmployees) * 100, 1) : 0;
+        // 2. STATS UTAMA (4 KARTU ATAS)
+        $totalEmployees = $canViewEmployees ? (clone $empBaseQuery)->count() : null;
+        $newEmployeesThisMonth = $canViewEmployees
+            ? (clone $empBaseQuery)->whereYear('joined_at', $today->year)->whereMonth('joined_at', $today->month)->count()
+            : 0;
 
-        // Cuti Pending
-        $pendingLeavesCount = LeaveRequest::where('company_id', $company->id)
-            ->where('status', 'pending')
-            ->count();
-
-        // Estimasi Payroll Bulan Ini
-        $currentMonthPayroll = Payroll::where('company_id', $company->id)
-            ->whereYear('start_date', $today->year)
-            ->whereMonth('start_date', $today->month)
-            ->first();
-
-        if ($currentMonthPayroll && $currentMonthPayroll->total_amount > 0) {
-            $estimatedPayrollAmount = $currentMonthPayroll->total_amount;
-        } else {
-            // Kalkulasi dari gaji pokok + tunjangan tetap karyawan
-            $estimatedPayrollAmount = Employee::where('company_id', $company->id)
-                ->selectRaw('SUM(basic_salary + fixed_allowance) as total')
-                ->value('total') ?? 0;
+        $todayPresentCount = null;
+        $attendanceRate = 0;
+        if ($canViewAttendances) {
+            $todayPresentCount = $this->scopeByEmployeeRelation(
+                Attendance::where('company_id', $company->id)
+                    ->whereDate('date', $todayStr)
+                    ->where(function ($q) {
+                        $q->whereNotNull('clock_in_time')
+                          ->orWhereIn('attendance_status', ['present', 'good', 'very_good', 'fair', 'late']);
+                    })
+            )->count();
+            $totalCountForRate = $totalEmployees ?? (clone $empBaseQuery)->count();
+            $attendanceRate = $totalCountForRate > 0 ? round(($todayPresentCount / $totalCountForRate) * 100, 1) : 0;
         }
 
-        // Format short payroll e.g. Rp 112,9 Jt atau Rp 112 Jt
-        if ($estimatedPayrollAmount >= 1000000000) {
-            $formattedPayroll = 'Rp ' . number_format($estimatedPayrollAmount / 1000000000, 1, ',', '.') . ' M';
-        } elseif ($estimatedPayrollAmount >= 1000000) {
-            $formattedPayroll = 'Rp ' . number_format($estimatedPayrollAmount / 1000000, 1, ',', '.') . ' Jt';
-        } else {
-            $formattedPayroll = 'Rp ' . number_format($estimatedPayrollAmount, 0, ',', '.');
-        }
+        $pendingLeavesCount = $canViewLeaves
+            ? $this->scopeByEmployeeRelation(LeaveRequest::where('company_id', $company->id)->where('status', 'pending'))->count()
+            : null;
 
-        // 2. STATISTIK 30 HARI TERAKHIR (3 KARTU)
-        $thirtyDaysAgo = Carbon::now()->subDays(30);
-
-        // Rata-rata jam kerja per hari (dari absensi yang memiliki clock_in dan clock_out)
-        $avgWorkMinutes = Attendance::where('company_id', $company->id)
-            ->where('date', '>=', $thirtyDaysAgo->toDateString())
-            ->whereNotNull('clock_in_time')
-            ->whereNotNull('clock_out_time')
-            ->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, clock_in_time, clock_out_time)) as avg_min')
-            ->value('avg_min');
-        $avgWorkHours = $avgWorkMinutes ? number_format($avgWorkMinutes / 60, 1, '.', '') : '8.0';
-
-        // Total Lembur (Overtime yang approved dalam 30 hari)
-        $totalOvertimeMinutes = Overtime::where('company_id', $company->id)
-            ->where('date', '>=', $thirtyDaysAgo->toDateString())
-            ->where('status', 'approved')
-            ->sum('duration_minutes');
-        $totalOvertimeHours = round($totalOvertimeMinutes / 60);
-
-        // Keterlambatan (jumlah kejadian terlambat dalam 30 hari)
-        $totalLatenessCount = Attendance::where('company_id', $company->id)
-            ->where('date', '>=', $thirtyDaysAgo->toDateString())
-            ->where('late_minutes', '>', 0)
-            ->count();
-
-        // 3. CHARTS DATA (100% DINAMIS DARI DB)
-        // Chart 1: Trend Kehadiran 14 Hari Terakhir
-        $attendanceLabels = [];
-        $attendanceDataHadir = [];
-        $attendanceDataTerlambat = [];
-
-        for ($i = 13; $i >= 0; $i--) {
-            $d = Carbon::today()->subDays($i);
-            $dStr = $d->toDateString();
-            $attendanceLabels[] = $d->translatedFormat('d M');
-
-            $hadir = Attendance::where('company_id', $company->id)
-                ->whereDate('date', $dStr)
-                ->whereNotNull('clock_in_time')
-                ->where('late_minutes', 0)
-                ->count();
-            $terlambat = Attendance::where('company_id', $company->id)
-                ->whereDate('date', $dStr)
-                ->where('late_minutes', '>', 0)
-                ->count();
-
-            $attendanceDataHadir[] = $hadir;
-            $attendanceDataTerlambat[] = $terlambat;
-        }
-
-        // Chart 2: Karyawan per Divisi (Doughnut)
-        $divisions = Division::where('company_id', $company->id)
-            ->withCount('employees')
-            ->get();
-        
-        $deptLabels = [];
-        $deptData = [];
-        $palette = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#6366f1'];
-        $deptColors = [];
-        $colorIdx = 0;
-
-        foreach ($divisions as $div) {
-            $deptLabels[] = $div->name;
-            $deptData[] = $div->employees_count;
-            $deptColors[] = $palette[$colorIdx % count($palette)];
-            $colorIdx++;
-        }
-
-        if (empty($deptLabels)) {
-            $deptLabels = ['Umum'];
-            $deptData = [$totalEmployees];
-            $deptColors = ['#3b82f6'];
-        }
-
-        // Chart 3: Trend Payroll 6 Bulan Terakhir (Bar)
-        $payrollLabels = [];
-        $payrollData = [];
-
-        for ($i = 5; $i >= 0; $i--) {
-            $m = Carbon::today()->subMonths($i);
-            $payrollLabels[] = $m->translatedFormat('M Y');
-
-            $pAmount = Payroll::where('company_id', $company->id)
-                ->whereYear('start_date', $m->year)
-                ->whereMonth('start_date', $m->month)
-                ->sum('total_amount');
-
-            // Jika bulan ini belum closing atau 0, gunakan estimasi dari total karyawan
-            if ($pAmount == 0 && $i == 0) {
-                $pAmount = $estimatedPayrollAmount;
-            }
-
-            // Convert to Juta Rp
-            $payrollData[] = round($pAmount / 1000000, 1);
-        }
-
-        // Chart 4: Statistik Cuti Tahun Ini (Doughnut)
-        $leaveCategories = LeaveCategory::where('company_id', $company->id)->get();
-        $leaveLabels = [];
-        $leaveData = [];
-        $leaveColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
-        $leaveColorsSelected = [];
-        $lColorIdx = 0;
-
-        foreach ($leaveCategories as $cat) {
-            $count = LeaveRequest::where('company_id', $company->id)
-                ->where('leave_category_id', $cat->id)
-                ->where('status', 'approved')
+        // Estimasi Payroll - HANYA JIKA MEMILIKI HAK AKSES PAYROLL
+        $formattedPayroll = null;
+        if ($canViewPayrolls) {
+            $currentMonthPayroll = Payroll::where('company_id', $company->id)
                 ->whereYear('start_date', $today->year)
-                ->count();
-            $leaveLabels[] = $cat->name;
-            $leaveData[] = $count;
-            $leaveColorsSelected[] = $leaveColors[$lColorIdx % count($leaveColors)];
-            $lColorIdx++;
-        }
+                ->whereMonth('start_date', $today->month)
+                ->first();
 
-        if (empty($leaveLabels) || array_sum($leaveData) == 0) {
-            $approvedLeavesCount = LeaveRequest::where('company_id', $company->id)->where('status', 'approved')->count();
-            $leaveLabels = ['Cuti Tahunan', 'Lainnya'];
-            $leaveData = [$approvedLeavesCount, 0];
-            $leaveColorsSelected = ['#3b82f6', '#94a3b8'];
-        }
-
-        // Chart 5: Statistik Keterlambatan 30 Hari (Doughnut)
-        $lateCountsPerEmployee = Attendance::where('company_id', $company->id)
-            ->where('date', '>=', $thirtyDaysAgo->toDateString())
-            ->where('late_minutes', '>', 0)
-            ->selectRaw('employee_id, count(*) as total_late')
-            ->groupBy('employee_id')
-            ->pluck('total_late', 'employee_id');
-
-        $onTimeCount = 0;
-        $late1to3Count = 0;
-        $lateOver3Count = 0;
-
-        $allCompanyEmpIds = Employee::where('company_id', $company->id)->pluck('id');
-        foreach ($allCompanyEmpIds as $eId) {
-            $lCount = $lateCountsPerEmployee[$eId] ?? 0;
-            if ($lCount == 0) {
-                $onTimeCount++;
-            } elseif ($lCount <= 3) {
-                $late1to3Count++;
+            if ($currentMonthPayroll && $currentMonthPayroll->total_amount > 0) {
+                $estimatedPayrollAmount = $currentMonthPayroll->total_amount;
             } else {
-                $lateOver3Count++;
+                $estimatedPayrollAmount = (clone $empBaseQuery)
+                    ->selectRaw('SUM(basic_salary + fixed_allowance) as total')
+                    ->value('total') ?? 0;
+            }
+
+            if ($estimatedPayrollAmount >= 1000000000) {
+                $formattedPayroll = 'Rp ' . number_format($estimatedPayrollAmount / 1000000000, 1, ',', '.') . ' M';
+            } elseif ($estimatedPayrollAmount >= 1000000) {
+                $formattedPayroll = 'Rp ' . number_format($estimatedPayrollAmount / 1000000, 1, ',', '.') . ' Jt';
+            } else {
+                $formattedPayroll = 'Rp ' . number_format($estimatedPayrollAmount, 0, ',', '.');
             }
         }
 
+        // 3. STATISTIK 30 HARI TERAKHIR
+        $thirtyDaysAgo = Carbon::now()->subDays(30);
+        $stats30Days = [
+            'avg_work_hours' => '8.0',
+            'total_overtime' => 0,
+            'total_lateness' => 0,
+        ];
+
+        if ($canViewAttendances) {
+            $driver = \DB::connection()->getDriverName();
+            if ($driver === 'sqlite') {
+                $attendances = $this->scopeByEmployeeRelation(
+                    Attendance::where('company_id', $company->id)
+                        ->where('date', '>=', $thirtyDaysAgo->toDateString())
+                        ->whereNotNull('clock_in_time')
+                        ->whereNotNull('clock_out_time')
+                )->get(['clock_in_time', 'clock_out_time']);
+
+                $avgWorkMinutes = $attendances->isNotEmpty()
+                    ? $attendances->avg(function ($att) {
+                        $in = Carbon::parse($att->clock_in_time);
+                        $out = Carbon::parse($att->clock_out_time);
+                        return $out->greaterThan($in) ? $out->diffInMinutes($in) : 0;
+                    })
+                    : null;
+            } else {
+                $avgWorkMinutes = $this->scopeByEmployeeRelation(
+                    Attendance::where('company_id', $company->id)
+                        ->where('date', '>=', $thirtyDaysAgo->toDateString())
+                        ->whereNotNull('clock_in_time')
+                        ->whereNotNull('clock_out_time')
+                )->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, clock_in_time, clock_out_time)) as avg_min')->value('avg_min');
+            }
+            $stats30Days['avg_work_hours'] = $avgWorkMinutes ? number_format($avgWorkMinutes / 60, 1, '.', '') : '8.0';
+
+            $stats30Days['total_lateness'] = $this->scopeByEmployeeRelation(
+                Attendance::where('company_id', $company->id)
+                    ->where('date', '>=', $thirtyDaysAgo->toDateString())
+                    ->where('late_minutes', '>', 0)
+            )->count();
+        }
+
+        if ($canViewOvertimes) {
+            $totalOvertimeMinutes = $this->scopeByEmployeeRelation(
+                Overtime::where('company_id', $company->id)
+                    ->where('date', '>=', $thirtyDaysAgo->toDateString())
+                    ->where('status', 'approved')
+            )->sum('duration_minutes');
+            $stats30Days['total_overtime'] = round($totalOvertimeMinutes / 60);
+        }
+
+        // 4. CHARTS DATA (DINAMIS SESUAI IZIN)
         $chartData = [
-            'attendance' => [
+            'attendance' => null,
+            'payroll' => null,
+            'department' => null,
+            'leave' => null,
+            'late' => null,
+        ];
+
+        if ($canViewAttendances) {
+            $attendanceLabels = [];
+            $attendanceDataHadir = [];
+            $attendanceDataTerlambat = [];
+            for ($i = 13; $i >= 0; $i--) {
+                $d = Carbon::today()->subDays($i);
+                $dStr = $d->toDateString();
+                $attendanceLabels[] = $d->translatedFormat('d M');
+
+                $hadir = $this->scopeByEmployeeRelation(
+                    Attendance::where('company_id', $company->id)
+                        ->whereDate('date', $dStr)
+                        ->whereNotNull('clock_in_time')
+                        ->where('late_minutes', 0)
+                )->count();
+
+                $terlambat = $this->scopeByEmployeeRelation(
+                    Attendance::where('company_id', $company->id)
+                        ->whereDate('date', $dStr)
+                        ->where('late_minutes', '>', 0)
+                )->count();
+
+                $attendanceDataHadir[] = $hadir;
+                $attendanceDataTerlambat[] = $terlambat;
+            }
+            $chartData['attendance'] = [
                 'labels' => $attendanceLabels,
                 'data_hadir' => $attendanceDataHadir,
                 'data_terlambat' => $attendanceDataTerlambat,
-            ],
-            'payroll' => [
-                'labels' => $payrollLabels,
-                'data' => $payrollData,
-            ],
-            'department' => [
-                'labels' => $deptLabels,
-                'data' => $deptData,
-                'colors' => $deptColors,
-            ],
-            'leave' => [
-                'labels' => $leaveLabels,
-                'data' => $leaveData,
-                'colors' => $leaveColorsSelected,
-            ],
-            'late' => [
+            ];
+
+            $lateCountsPerEmployee = $this->scopeByEmployeeRelation(
+                Attendance::where('company_id', $company->id)
+                    ->where('date', '>=', $thirtyDaysAgo->toDateString())
+                    ->where('late_minutes', '>', 0)
+            )->selectRaw('employee_id, count(*) as total_late')
+            ->groupBy('employee_id')
+            ->pluck('total_late', 'employee_id');
+
+            $onTimeCount = 0;
+            $late1to3Count = 0;
+            $lateOver3Count = 0;
+            $allScopedEmpIds = (clone $empBaseQuery)->pluck('id');
+            foreach ($allScopedEmpIds as $eId) {
+                $lCount = $lateCountsPerEmployee[$eId] ?? 0;
+                if ($lCount == 0) {
+                    $onTimeCount++;
+                } elseif ($lCount <= 3) {
+                    $late1to3Count++;
+                } else {
+                    $lateOver3Count++;
+                }
+            }
+            $chartData['late'] = [
                 'labels' => ['Tepat Waktu', 'Terlambat 1-3x', 'Terlambat >3x'],
                 'data' => [$onTimeCount, $late1to3Count, $lateOver3Count],
                 'colors' => ['#10b981', '#f59e0b', '#ef4444'],
-            ]
-        ];
+            ];
+        }
 
-        $stats30Days = [
-            'avg_work_hours' => $avgWorkHours,
-            'total_overtime' => $totalOvertimeHours,
-            'total_lateness' => $totalLatenessCount,
-        ];
+        if ($canViewEmployees) {
+            $divisions = Division::where('company_id', $company->id)->get();
+            $allowedDivIds = $this->getAllowedDivisionIds();
+            if ($allowedDivIds !== null) {
+                $divisions = $divisions->whereIn('id', $allowedDivIds);
+            }
+            $deptLabels = [];
+            $deptData = [];
+            $palette = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#6366f1'];
+            $deptColors = [];
+            $colorIdx = 0;
+            foreach ($divisions as $div) {
+                $deptLabels[] = $div->name;
+                $deptData[] = (clone $empBaseQuery)->where('division_id', $div->id)->count();
+                $deptColors[] = $palette[$colorIdx % count($palette)];
+                $colorIdx++;
+            }
+            if (empty($deptLabels)) {
+                $deptLabels = ['Umum'];
+                $deptData = [$totalEmployees ?? 0];
+                $deptColors = ['#3b82f6'];
+            }
+            $chartData['department'] = [
+                'labels' => $deptLabels,
+                'data' => $deptData,
+                'colors' => $deptColors,
+            ];
+        }
 
-        // 4. AKTIVITAS HARI INI
-        $todayAttendanceBreakdown = [
-            'present' => Attendance::where('company_id', $company->id)->whereDate('date', $todayStr)->where('attendance_status', 'present')->count(),
-            'late' => Attendance::where('company_id', $company->id)->whereDate('date', $todayStr)->where('attendance_status', 'late')->count(),
-            'leave' => LeaveRequest::where('company_id', $company->id)->where('status', 'approved')->whereDate('start_date', '<=', $todayStr)->whereDate('end_date', '>=', $todayStr)->count(),
-            'alpha' => Attendance::where('company_id', $company->id)->whereDate('date', $todayStr)->where('attendance_status', 'alpha')->count(),
-        ];
+        if ($canViewPayrolls) {
+            $payrollLabels = [];
+            $payrollData = [];
+            for ($i = 5; $i >= 0; $i--) {
+                $m = Carbon::today()->subMonths($i);
+                $payrollLabels[] = $m->translatedFormat('M Y');
+                $pAmount = Payroll::where('company_id', $company->id)
+                    ->whereYear('start_date', $m->year)
+                    ->whereMonth('start_date', $m->month)
+                    ->sum('total_amount');
+                if ($pAmount == 0 && $i == 0 && isset($estimatedPayrollAmount)) {
+                    $pAmount = $estimatedPayrollAmount;
+                }
+                $payrollData[] = round($pAmount / 1000000, 1);
+            }
+            $chartData['payroll'] = [
+                'labels' => $payrollLabels,
+                'data' => $payrollData,
+            ];
+        }
 
-        // Clock-ins terbaru hari ini
-        $recentClockIns = Attendance::with(['employee.division'])
-            ->where('company_id', $company->id)
-            ->whereDate('date', $todayStr)
-            ->whereNotNull('clock_in_time')
-            ->orderBy('clock_in_time', 'desc')
-            ->take(5)
-            ->get();
+        if ($canViewLeaves) {
+            $leaveCategories = LeaveCategory::where('company_id', $company->id)->get();
+            $leaveLabels = [];
+            $leaveData = [];
+            $leaveColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+            $leaveColorsSelected = [];
+            $lColorIdx = 0;
+            foreach ($leaveCategories as $cat) {
+                $count = $this->scopeByEmployeeRelation(
+                    LeaveRequest::where('company_id', $company->id)
+                        ->where('leave_category_id', $cat->id)
+                        ->where('status', 'approved')
+                        ->whereYear('start_date', $today->year)
+                )->count();
+                $leaveLabels[] = $cat->name;
+                $leaveData[] = $count;
+                $leaveColorsSelected[] = $leaveColors[$lColorIdx % count($leaveColors)];
+                $lColorIdx++;
+            }
+            if (empty($leaveLabels) || array_sum($leaveData) == 0) {
+                $approvedCount = $this->scopeByEmployeeRelation(
+                    LeaveRequest::where('company_id', $company->id)->where('status', 'approved')
+                )->count();
+                $leaveLabels = ['Cuti Disetujui', 'Lainnya'];
+                $leaveData = [$approvedCount, 0];
+                $leaveColorsSelected = ['#3b82f6', '#94a3b8'];
+            }
+            $chartData['leave'] = [
+                'labels' => $leaveLabels,
+                'data' => $leaveData,
+                'colors' => $leaveColorsSelected,
+            ];
+        }
 
-        // Karyawan terbaru yang bergabung
-        $recentEmployees = Employee::with('division')
-            ->where('company_id', $company->id)
-            ->orderBy('joined_at', 'desc')
-            ->take(5)
-            ->get();
+        // 5. AKTIVITAS HARI INI
+        $todayAttendanceBreakdown = $canViewAttendances ? [
+            'present' => $this->scopeByEmployeeRelation(Attendance::where('company_id', $company->id)->whereDate('date', $todayStr)->where('attendance_status', 'present'))->count(),
+            'late' => $this->scopeByEmployeeRelation(Attendance::where('company_id', $company->id)->whereDate('date', $todayStr)->where('attendance_status', 'late'))->count(),
+            'leave' => $this->scopeByEmployeeRelation(LeaveRequest::where('company_id', $company->id)->where('status', 'approved')->whereDate('start_date', '<=', $todayStr)->whereDate('end_date', '>=', $todayStr))->count(),
+            'alpha' => $this->scopeByEmployeeRelation(Attendance::where('company_id', $company->id)->whereDate('date', $todayStr)->where('attendance_status', 'alpha'))->count(),
+        ] : null;
 
-        // Ulang tahun hari ini
-        $birthdaysToday = Employee::with(['division', 'user'])
-            ->where('company_id', $company->id)
-            ->whereHas('user', function ($q) use ($today) {
-                $q->whereMonth('birth_date', $today->month)
-                  ->whereDay('birth_date', $today->day);
-            })
-            ->get();
+        $recentClockIns = $canViewAttendances
+            ? $this->scopeByEmployeeRelation(
+                Attendance::with(['employee.division'])
+                    ->where('company_id', $company->id)
+                    ->whereDate('date', $todayStr)
+                    ->whereNotNull('clock_in_time')
+                    ->orderBy('clock_in_time', 'desc')
+            )->take(5)->get()
+            : [];
 
-        // Karyawan cuti hari ini
-        $leavesToday = LeaveRequest::with(['employee.division', 'leaveCategory'])
-            ->where('company_id', $company->id)
-            ->where('status', 'approved')
-            ->whereDate('start_date', '<=', $todayStr)
-            ->whereDate('end_date', '>=', $todayStr)
-            ->get();
+        $recentEmployees = $canViewEmployees
+            ? $this->scopeBranchDivision(
+                Employee::with('division')
+                    ->where('company_id', $company->id)
+                    ->orderBy('joined_at', 'desc')
+            )->take(5)->get()
+            : [];
 
-        // 5. WIDGET PENGEMBANGAN BARU (NILAI TAMBAH OWNER)
-        // Action Required Summary (Item yang butuh persetujuan)
+        $birthdaysToday = $this->scopeBranchDivision(
+            Employee::with(['division', 'user'])
+                ->where('company_id', $company->id)
+                ->whereHas('user', function ($q) use ($today) {
+                    $q->whereMonth('birth_date', $today->month)
+                      ->whereDay('birth_date', $today->day);
+                })
+        )->take(5)->get();
+
+        $leavesToday = $canViewLeaves
+            ? $this->scopeByEmployeeRelation(
+                LeaveRequest::with(['employee.division', 'leaveCategory'])
+                    ->where('company_id', $company->id)
+                    ->where('status', 'approved')
+                    ->whereDate('start_date', '<=', $todayStr)
+                    ->whereDate('end_date', '>=', $todayStr)
+            )->take(5)->get()
+            : [];
+
+        // 6. ACTION REQUIRED / PENDING APPROVALS
+        // Hanya dihitung untuk item yang memiliki izin edit (persetujuan)
         $pendingApprovals = [
-            'employees' => PendingEmployee::where('company_id', $company->id)->where('status', 'pending')->count(),
-            'leaves' => LeaveRequest::where('company_id', $company->id)->where('status', 'pending')->count(),
-            'overtimes' => Overtime::where('company_id', $company->id)->where('status', 'pending')->count(),
-            'reimbursements' => Reimbursement::where('company_id', $company->id)->where('status', 'pending')->count(),
-            'loans' => Loan::where('company_id', $company->id)->where('status', 'pending')->count(),
-            'swaps' => SwapPersonal::where('company_id', $company->id)->where('status', 'pending')->count() + SwapTeam::where('company_id', $company->id)->where('status', 'pending')->count(),
+            'employees' => $canApproveEmployees ? $this->scopeBranchDivision(PendingEmployee::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
+            'leaves' => $canApproveLeaves ? $this->scopeByEmployeeRelation(LeaveRequest::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
+            'overtimes' => $canApproveOvertimes ? $this->scopeByEmployeeRelation(Overtime::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
+            'reimbursements' => $canApproveReimbursements ? $this->scopeByEmployeeRelation(Reimbursement::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
+            'loans' => $canApproveLoans ? $this->scopeByEmployeeRelation(Loan::where('company_id', $company->id)->where('status', 'pending'))->count() : 0,
+            'swaps' => $canApproveSwaps ? (
+                $this->scopeByEmployeeRelation(SwapPersonal::where('company_id', $company->id)->where('status', 'pending'), 'requesterEmployee')->count()
+                + $this->scopeByEmployeeRelation(SwapTeam::where('company_id', $company->id)->where('status', 'pending'), 'requesterEmployee')->count()
+            ) : 0,
         ];
         $totalPendingApprovals = array_sum($pendingApprovals);
 
-        // Pengumuman Aktif
+        // 7. Pengumuman Aktif
         $activeAnnouncements = Announcement::with(['branch', 'division'])
             ->where('company_id', $company->id)
             ->where('start_date', '<=', $todayStr)
@@ -363,29 +395,88 @@ class DashboardController extends Controller
             ->take(3)
             ->get();
 
-        // 6. Kritik & Saran Karyawan Terbaru
-        $recentFeedbacks = Feedback::with(['employee.division'])
-            ->where('company_id', $company->id)
-            ->orderBy('created_at', 'desc')
+        // 8. Kritik & Saran
+        $recentFeedbacks = [];
+        $totalFeedbacksCount = 0;
+        if ($canViewFeedbacks) {
+            $recentFeedbacks = Feedback::with(['employee.division'])
+                ->where('company_id', $company->id)
+                ->orderBy('created_at', 'desc')
+                ->take(4)
+                ->get()
+                ->map(function ($f) {
+                    return [
+                        'id' => $f->id,
+                        'is_anonymous' => (bool) $f->is_anonymous,
+                        'sender_name' => $f->is_anonymous ? 'Anonim' : ($f->employee->name ?? 'Karyawan'),
+                        'sender_division' => $f->is_anonymous ? 'Identitas Dirahasiakan' : ($f->employee->division->name ?? 'Umum'),
+                        'target' => $f->target,
+                        'criticism' => $f->criticism,
+                        'suggestion' => $f->suggestion,
+                        'created_at_human' => $f->created_at ? $f->created_at->locale('id')->diffForHumans() : '-',
+                    ];
+                });
+            $totalFeedbacksCount = Feedback::where('company_id', $company->id)->count();
+        }
+
+        // 9. Hari Libur Mendatang
+        $upcomingHolidays = Holiday::where('company_id', $company->id)
+            ->where('end_date', '>=', $todayStr)
+            ->orderBy('start_date', 'asc')
             ->take(4)
             ->get()
-            ->map(function ($f) {
+            ->map(function ($h) {
                 return [
-                    'id' => $f->id,
-                    'is_anonymous' => (bool) $f->is_anonymous,
-                    'sender_name' => $f->is_anonymous ? 'Anonim' : ($f->employee->name ?? 'Karyawan'),
-                    'sender_division' => $f->is_anonymous ? 'Identitas Dirahasiakan' : ($f->employee->division->name ?? 'Umum'),
-                    'target' => $f->target,
-                    'criticism' => $f->criticism,
-                    'suggestion' => $f->suggestion,
-                    'created_at_human' => $f->created_at ? $f->created_at->locale('id')->diffForHumans() : '-',
+                    'id' => $h->id,
+                    'name' => $h->name,
+                    'start_date' => $h->start_date ? Carbon::parse($h->start_date)->translatedFormat('d M Y') : '-',
+                    'end_date' => $h->end_date ? Carbon::parse($h->end_date)->translatedFormat('d M Y') : '-',
+                    'days_count' => $h->start_date && $h->end_date ? (Carbon::parse($h->start_date)->diffInDays(Carbon::parse($h->end_date)) + 1) : 1,
                 ];
             });
 
-        $totalFeedbacksCount = Feedback::where('company_id', $company->id)->count();
+        // 10. Pintasan Menu Kerja Cepat (Quick Links)
+        $quickLinks = [];
+        $candidates = [
+            ['key' => 'employees', 'title' => 'Data Karyawan', 'desc' => 'Daftar & kelola data pegawai', 'route' => 'owner.management.employees.index', 'icon' => 'users'],
+            ['key' => 'shifts', 'title' => 'Shift Kerja', 'desc' => 'Jam operasional & jam presensi', 'route' => 'owner.management.schedules.shifts.index', 'icon' => 'clock'],
+            ['key' => 'holidays', 'title' => 'Hari Libur', 'desc' => 'Daftar libur nasional & cuti bersama', 'route' => 'owner.management.schedules.holidays.index', 'icon' => 'calendar-days'],
+            ['key' => 'schedules', 'title' => 'Jadwal Kerja', 'desc' => 'Plotting kalender jadwal tim', 'route' => 'owner.management.schedules.work.index', 'icon' => 'calendar'],
+            ['key' => 'swap_schedules', 'title' => 'Tukar Shift', 'desc' => 'Tukar shift jadwal tim & pribadi', 'route' => 'owner.management.schedules.swap-personal.index', 'icon' => 'switch'],
+            ['key' => 'leaves', 'title' => 'Cuti & Izin', 'desc' => 'Kelola pengajuan cuti pegawai', 'route' => 'owner.management.leaves.index', 'icon' => 'document'],
+            ['key' => 'overtimes', 'title' => 'Lembur', 'desc' => 'Pengajuan & persetujuan lembur', 'route' => 'owner.management.overtimes.index', 'icon' => 'fire'],
+            ['key' => 'reimbursements', 'title' => 'Klaim Biaya', 'desc' => 'Klaim pengeluaran kas operasional', 'route' => 'owner.finance.reimbursements.index', 'icon' => 'receipt'],
+            ['key' => 'loans', 'title' => 'Pinjaman & Kasbon', 'desc' => 'Pinjaman & kasbon karyawan', 'route' => 'owner.finance.loans.index', 'icon' => 'cash'],
+            ['key' => 'payrolls', 'title' => 'Penggajian', 'desc' => 'Gaji & unduh slip karyawan', 'route' => 'owner.finance.payrolls.index', 'icon' => 'calculator'],
+            ['key' => 'attendances', 'title' => 'Laporan Absensi', 'desc' => 'Log presensi & rekap kehadiran', 'route' => 'owner.reports.attendances.index', 'icon' => 'chart'],
+            ['key' => 'announcements', 'title' => 'Pengumuman', 'desc' => 'Publikasi info resmi kantor', 'route' => 'owner.announcements.index', 'icon' => 'megaphone'],
+            ['key' => 'feedbacks', 'title' => 'Kritik & Saran', 'desc' => 'Kotak aspirasi & masukan tim', 'route' => 'owner.feedbacks.index', 'icon' => 'chat'],
+        ];
+
+        foreach ($candidates as $cand) {
+            if ($isOwner || $user->hasPermission($cand['key'], 'view', 'web')) {
+                $quickLinks[] = $cand;
+            }
+        }
 
         return Inertia::render('Owner/Dashboard/Index', [
-            'hasAnyWebPermission' => true,
+            'hasAnyWebPermission' => $hasAnyWebPermission,
+            'isOwner' => $isOwner,
+            'permissions' => [
+                'employees' => $canViewEmployees,
+                'attendances' => $canViewAttendances,
+                'leaves' => $canViewLeaves,
+                'payrolls' => $canViewPayrolls,
+                'overtimes' => $canViewOvertimes,
+                'reimbursements' => $canViewReimbursements,
+                'loans' => $canViewLoans,
+                'announcements' => $canViewAnnouncements,
+                'feedbacks' => $canViewFeedbacks,
+                'schedules' => $canViewSchedules,
+                'shifts' => $canViewShifts,
+                'holidays' => $canViewHolidays,
+                'swap_schedules' => $canViewSwaps,
+            ],
             'totalEmployees' => $totalEmployees,
             'newEmployeesThisMonth' => $newEmployeesThisMonth,
             'todayPresentCount' => $todayPresentCount,
@@ -404,6 +495,8 @@ class DashboardController extends Controller
             'activeAnnouncements' => $activeAnnouncements,
             'recentFeedbacks' => $recentFeedbacks,
             'totalFeedbacksCount' => $totalFeedbacksCount,
+            'upcomingHolidays' => $upcomingHolidays,
+            'quickLinks' => $quickLinks,
         ]);
     }
 }

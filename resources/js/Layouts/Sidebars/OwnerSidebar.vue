@@ -161,9 +161,8 @@ const toggleAccordion = (key) => {
             @scroll="handleNavScroll"
             class="sidebar-nav flex-1 overflow-y-auto py-4 px-3 space-y-1"
         >
-            <!-- Dashboard (Hanya untuk Owner) -->
+            <!-- Dashboard -->
             <Link
-                v-if="isOwner"
                 :href="route('owner.dashboard')"
                 class="sidebar-link-light"
                 :class="{ 'active': route().current('owner.dashboard') }"

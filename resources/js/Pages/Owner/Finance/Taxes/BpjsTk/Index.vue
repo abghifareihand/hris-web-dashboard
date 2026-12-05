@@ -128,7 +128,7 @@ const submit = () => {
 
 <template>
     <AppLayout>
-        <Head title="Pengaturan BPJS Ketenagakerjaan - Frans HRIS" />
+        <Head title="Pengaturan BPJS Ketenagakerjaan" />
 
         <div class="space-y-6">
             <!-- Header Halaman -->

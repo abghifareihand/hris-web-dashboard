@@ -127,7 +127,7 @@ const getJkmRate = (emp) => {
 
 <template>
     <AppLayout>
-        <Head title="Master Penggajian Karyawan - Frans HRIS" />
+        <Head title="Master Penggajian Karyawan" />
 
         <div class="space-y-6">
             <!-- Header -->

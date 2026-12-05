@@ -29,7 +29,7 @@ const toggleFixedAllowance = () => {
 
 <template>
     <AppLayout>
-        <Head title="Pengaturan Kebijakan THR - Frans HRIS" />
+        <Head title="Pengaturan Kebijakan THR" />
 
         <div class="space-y-6">
             <!-- Header Halaman -->
