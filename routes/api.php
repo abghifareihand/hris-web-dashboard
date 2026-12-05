@@ -216,6 +216,8 @@ Route::middleware('auth:sanctum')->prefix('owner')->group(function () {
         Route::post('/loans', [\App\Http\Controllers\Api\Owner\LoanController::class, 'store']);
         Route::post('/loans/{id}/approve', [\App\Http\Controllers\Api\Owner\LoanController::class, 'approve']);
         Route::post('/loans/{id}/reject', [\App\Http\Controllers\Api\Owner\LoanController::class, 'reject']);
+        Route::post('/loans/{id}/settle-all', [\App\Http\Controllers\Api\Owner\LoanController::class, 'settleAll']);
+        Route::post('/loans/{id}/cancel', [\App\Http\Controllers\Api\Owner\LoanController::class, 'cancel']);
         Route::delete('/loans/{id}', [\App\Http\Controllers\Api\Owner\LoanController::class, 'destroy']);
         Route::post('/loans/{id}/installments/{installmentId}/pay', [\App\Http\Controllers\Api\Owner\LoanController::class, 'updateInstallment']);
         Route::post('/loans/{id}/installments/{installmentId}/update', [\App\Http\Controllers\Api\Owner\LoanController::class, 'updateInstallment']);

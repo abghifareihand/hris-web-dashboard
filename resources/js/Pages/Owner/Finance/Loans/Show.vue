@@ -21,18 +21,14 @@ const isProcessing = ref(false)
 const isDeleting = ref(false)
 const isSettling = ref(false)
 const isCancelling = ref(false)
-const cancelReason = ref('')
 
 const executeCancelLoan = () => {
     isCancelling.value = true
     router.patch(
         route('owner.finance.loans.cancel', props.loan.id),
-        { reason: cancelReason.value },
+        {},
         {
             preserveScroll: true,
-            onSuccess: () => {
-                cancelReason.value = ''
-            },
             onFinish: () => {
                 isCancelling.value = false
                 isCancelModalOpen.value = false
@@ -735,19 +731,6 @@ const monthlyInstallment = computed(() => {
                             {{ formatCurrency(loan.amount) }}
                         </span>
                     </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Alasan Pembatalan <span class="font-normal text-slate-400">(Opsional)</span>
-                    </label>
-                    <textarea
-                        v-model="cancelReason"
-                        rows="2"
-                        maxlength="500"
-                        placeholder="Contoh: Karyawan membatalkan pengajuan pinjaman sebelum pencairan"
-                        class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none transition"
-                    ></textarea>
                 </div>
 
                 <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

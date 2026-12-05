@@ -8,6 +8,7 @@ use App\Models\Division;
 use App\Models\Employee;
 use App\Models\LeaveCategory;
 use App\Models\LeaveRequest;
+use App\Models\Loan;
 use App\Models\Payroll;
 use App\Models\PayrollItem;
 use App\Models\Position;
@@ -428,5 +429,73 @@ class ApiRbacTest extends TestCase
         $empResponse->assertStatus(200)
             ->assertJsonPath('data.0.deductions.half_day_count', 1)
             ->assertJsonPath('data.0.deductions.half_day_deduction_amount', 125000);
+    }
+
+    public function test_owner_loan_settle_all_and_cancel_endpoints_and_permissions()
+    {
+        $loanToSettle = Loan::create([
+            'company_id' => $this->company->id,
+            'employee_id' => $this->staffEmp->id,
+            'date' => '2026-12-01',
+            'amount' => 300000,
+            'tenor' => 3,
+            'description' => 'Pinjaman A',
+            'status' => 'approved',
+        ]);
+        $loanToSettle->generateInstallments();
+        $firstInst = $loanToSettle->installments()->orderBy('due_date')->first();
+        $firstInst->update(['status' => 'paid']);
+
+        $loanToCancel = Loan::create([
+            'company_id' => $this->company->id,
+            'employee_id' => $this->staffEmp->id,
+            'date' => '2026-12-02',
+            'amount' => 200000,
+            'tenor' => 2,
+            'description' => 'Pinjaman B',
+            'status' => 'approved',
+        ]);
+        $loanToCancel->generateInstallments();
+
+        // 1. Permission check: staff with loans.edit=false gets 403
+        Sanctum::actingAs($this->staffUser);
+        $this->postJson("/api/owner/loans/{$loanToSettle->id}/settle-all")->assertStatus(403);
+        $this->postJson("/api/owner/loans/{$loanToCancel->id}/cancel")->assertStatus(403);
+
+        // 2. Owner cannot cancel a loan that already has a paid installment
+        Sanctum::actingAs($this->ownerUser);
+        $this->postJson("/api/owner/loans/{$loanToSettle->id}/cancel")
+            ->assertStatus(422)
+            ->assertJsonPath('status', false);
+
+        // 3. Owner settles all remaining installments (2 x 100k = 200k) -> returns status & message only
+        $settleResponse = $this->postJson("/api/owner/loans/{$loanToSettle->id}/settle-all");
+        $settleResponse->assertStatus(200)
+            ->assertExactJson([
+                'status' => true,
+                'message' => 'Berhasil melunasi 2 sisa cicilan (Rp 200.000). Status pinjaman kini Lunas.',
+            ]);
+        $loanToSettle->refresh();
+        $this->assertSame('paid', $loanToSettle->status);
+        $this->assertSame(0, $loanToSettle->installments()->where('status', 'unpaid')->count());
+
+        // 4. Manager with loans.edit=true (create=false) can cancel approved loan without paid installments (reason optional)
+        $this->positionManager->update([
+            'permissions' => array_merge($this->positionManager->permissions, [
+                'loans' => ['view' => true, 'create' => false, 'edit' => true, 'delete' => false],
+            ]),
+        ]);
+        $this->staffUser->unsetRelation('employee');
+
+        Sanctum::actingAs($this->staffUser);
+        $cancelResponse = $this->postJson("/api/owner/loans/{$loanToCancel->id}/cancel");
+        $cancelResponse->assertStatus(200)
+            ->assertExactJson([
+                'status' => true,
+                'message' => 'Pinjaman berhasil dibatalkan dan jadwal cicilan telah dibersihkan.',
+            ]);
+        $loanToCancel->refresh();
+        $this->assertSame('cancelled', $loanToCancel->status);
+        $this->assertSame(0, $loanToCancel->installments()->count());
     }
 }

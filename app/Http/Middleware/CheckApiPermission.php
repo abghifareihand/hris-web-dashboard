@@ -52,14 +52,14 @@ class CheckApiPermission
 
             // 1. EDIT / APPROVAL Actions
             if (
-                in_array($actionMethod, ['update', 'edit', 'toggleStatus', 'markAsPaid', 'updateInstallment', 'updateBalance', 'updateCategory', 'updateAttendance', 'updateLoan', 'updatePayroll']) ||
+                in_array($actionMethod, ['update', 'edit', 'toggleStatus', 'markAsPaid', 'updateInstallment', 'settleAll', 'cancel', 'updateBalance', 'updateCategory', 'updateAttendance', 'updateLoan', 'updatePayroll']) ||
                 str_contains($actionMethod, 'approve') ||
                 str_contains($actionMethod, 'reject') ||
                 str_contains($actionMethod, 'toggle') ||
                 str_contains($routeName, 'approve') ||
                 str_contains($routeName, 'reject') ||
                 str_contains($routeName, 'status') ||
-                in_array($lastSegment, ['approve', 'reject', 'status', 'toggle-status', 'pay']) ||
+                in_array($lastSegment, ['approve', 'reject', 'status', 'toggle-status', 'pay', 'settle-all', 'cancel']) ||
                 str_contains($uri, '/approve/') ||
                 str_contains($uri, '/reject/') ||
                 str_contains($uri, '/status/') ||
