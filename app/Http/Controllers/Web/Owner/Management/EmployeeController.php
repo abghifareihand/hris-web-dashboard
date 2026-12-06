@@ -102,6 +102,23 @@ class EmployeeController extends Controller
         ]);
     }
 
+    public function importView()
+    {
+        $company = auth()->user()->company;
+
+        if (!$company) {
+            abort(403, 'Anda tidak memiliki akses perusahaan.');
+        }
+
+        return Inertia::render('Owner/Management/Employees/Import', [
+            'counts' => [
+                'branches' => $this->getAllowedBranches($company->id)->count(),
+                'divisions' => $this->getAllowedDivisions($company->id)->count(),
+                'positions' => $company->positions()->count(),
+            ],
+        ]);
+    }
+
     public function store(Request $request)
     {
         $company = auth()->user()->company;

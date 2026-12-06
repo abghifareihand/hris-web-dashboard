@@ -48,6 +48,12 @@ export function getBreadcrumbs(currentRoute, component = '') {
             { label: 'Tambah Karyawan' },
         ];
     }
+    if (isRoute('owner.management.employees.import*')) {
+        return [
+            { label: 'Karyawan', href: safeRoute('owner.management.employees.index') },
+            { label: 'Import Karyawan' },
+        ];
+    }
     if (isRoute('owner.management.employees.edit')) {
         return [
             { label: 'Karyawan', href: safeRoute('owner.management.employees.index') },

@@ -101,6 +101,7 @@ Route::middleware('auth')->group(function () {
                 Route::post('/employees/pending/{id}/approve', [PendingEmployeeController::class, 'approve'])->name('employees.pending.approve');
                 Route::post('/employees/pending/{id}/reject', [PendingEmployeeController::class, 'reject'])->name('employees.pending.reject');
                 Route::delete('/employees/pending/{id}', [PendingEmployeeController::class, 'destroy'])->name('employees.pending.destroy');
+                Route::get('/employees/import', [EmployeeController::class, 'importView'])->name('employees.import');
                 Route::resource('employees', EmployeeController::class);
             });
 
