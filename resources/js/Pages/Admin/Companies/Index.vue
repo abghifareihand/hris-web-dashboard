@@ -1,13 +1,16 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import Badge from '@/Components/UI/Badge.vue';
 import Button from '@/Components/UI/Button.vue';
 import Input from '@/Components/UI/Input.vue';
+import Modal from '@/Components/UI/Modal.vue';
 import DataTable from '@/Components/Table/DataTable.vue';
 import TableEmpty from '@/Components/Table/TableEmpty.vue';
 import TablePagination from '@/Components/Table/TablePagination.vue';
 import { useDebounce } from '@/Composables/useDebounce';
+import { getSubscriptionPlanBadge } from '@/Utils/subscriptionBadges';
 
 const props = defineProps({
     companies: Object,
@@ -29,13 +32,51 @@ const onSearchInput = (val) => {
     submitSearch(val);
 };
 
-const deleteCompany = (company) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus perusahaan "${company.name}" beserta akun pemiliknya? Tindakan ini tidak dapat dibatalkan.`)) {
-        router.delete(route('admin.companies.destroy', company.id), {
-            preserveScroll: true,
-        });
-    }
+// Delete modal state (anti-paste confirm)
+const companyToDelete = ref(null);
+const isDeleteModalOpen = ref(false);
+const deleteConfirmText = ref('');
+const pasteBlockedNotice = ref(false);
+const deleteForm = useForm({});
+
+const isDeleteConfirmed = computed(() =>
+    Boolean(companyToDelete.value?.name) &&
+    deleteConfirmText.value === companyToDelete.value.name
+);
+
+const confirmDelete = (company) => {
+    companyToDelete.value = company;
+    deleteConfirmText.value = '';
+    pasteBlockedNotice.value = false;
+    isDeleteModalOpen.value = true;
 };
+
+const closeDeleteModal = () => {
+    if (deleteForm.processing) return;
+    isDeleteModalOpen.value = false;
+    companyToDelete.value = null;
+    deleteConfirmText.value = '';
+    pasteBlockedNotice.value = false;
+};
+
+const handlePasteBlocked = () => {
+    pasteBlockedNotice.value = true;
+};
+
+const executeDelete = () => {
+    if (!companyToDelete.value || !isDeleteConfirmed.value || deleteForm.processing) return;
+    deleteForm.delete(route('admin.companies.destroy', companyToDelete.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isDeleteModalOpen.value = false;
+            companyToDelete.value = null;
+            deleteConfirmText.value = '';
+            pasteBlockedNotice.value = false;
+        },
+    });
+};
+
+const getSubscriptionBadge = (summary) => getSubscriptionPlanBadge(summary);
 </script>
 
 <template>
@@ -65,7 +106,7 @@ const deleteCompany = (company) => {
             <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h2 class="text-sm font-semibold text-slate-900">Daftar Klien Terdaftar</h2>
-                    <p class="text-xs text-slate-500">Kelola akun pemilik dan identitas entitas perusahaan</p>
+                    <p class="text-xs text-slate-500">Kelola akun pemilik, identitas perusahaan, dan langganan aktif</p>
                 </div>
                 <div class="w-full sm:w-72">
                     <Input
@@ -78,12 +119,12 @@ const deleteCompany = (company) => {
             </div>
 
             <!-- Data Table -->
-            <DataTable :headers="['Perusahaan', 'Akun Pemilik (Owner)', 'Tipe Bisnis', 'Lokasi', 'Karyawan', 'Aksi']">
+            <DataTable :headers="['Perusahaan', 'Akun Pemilik (Owner)', 'Bidang Usaha', 'Lokasi', 'Karyawan', 'Langganan', { label: 'Aksi', class: '!text-right' }]">
                 <template v-if="companies.data && companies.data.length > 0">
                     <tr v-for="item in companies.data" :key="item.id" class="hover:bg-slate-50/60 transition-colors">
                         <td class="px-5 py-4 whitespace-nowrap">
                             <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 font-bold flex items-center justify-center text-xs">
+                                <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 font-bold flex items-center justify-center text-xs shrink-0">
                                     {{ item.name?.charAt(0) || 'C' }}
                                 </div>
                                 <div>
@@ -106,12 +147,23 @@ const deleteCompany = (company) => {
                             <p class="text-slate-400">{{ item.province || '-' }}</p>
                         </td>
                         <td class="px-5 py-4 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700">
-                                {{ item.employees_count || 0 }} Staf
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
+                                {{ item.employees_count || 0 }} / {{ item.subscription_summary?.employees_limit ?? '-' }} Staf
                             </span>
                         </td>
                         <td class="px-5 py-4 whitespace-nowrap">
-                            <div class="flex items-center gap-2">
+                            <div class="space-y-1">
+                                <Badge :variant="getSubscriptionBadge(item.subscription_summary).variant" pill>
+                                    {{ getSubscriptionBadge(item.subscription_summary).label }}
+                                </Badge>
+                                <p v-if="['active', 'trial'].includes(item.subscription_summary?.status) && item.subscription_summary?.ends_at_formatted" class="text-[11px] text-slate-500">
+                                    s.d. {{ item.subscription_summary.ends_at_formatted }}
+                                    <span v-if="item.subscription_summary.days_remaining > 0">({{ item.subscription_summary.days_remaining }} hr)</span>
+                                </p>
+                            </div>
+                        </td>
+                        <td class="px-5 py-4 whitespace-nowrap text-right">
+                            <div class="inline-flex items-center justify-end gap-1.5">
                                 <Link
                                     :href="route('admin.companies.edit', item.id)"
                                     class="p-1.5 text-slate-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
@@ -123,8 +175,8 @@ const deleteCompany = (company) => {
                                 </Link>
                                 <button
                                     type="button"
-                                    @click="deleteCompany(item)"
-                                    class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                                    @click="confirmDelete(item)"
+                                    class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                     title="Hapus Perusahaan"
                                 >
                                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -139,7 +191,7 @@ const deleteCompany = (company) => {
                     <TableEmpty
                         title="Tidak ada data perusahaan"
                         message="Belum ada perusahaan klien yang terdaftar atau sesuai kata kunci pencarian Anda."
-                        :colspan="6"
+                        :colspan="7"
                     />
                 </template>
             </DataTable>
@@ -147,5 +199,78 @@ const deleteCompany = (company) => {
             <!-- Pagination -->
             <TablePagination :pagination="companies" />
         </div>
+
+        <!-- Delete Modal (Type-to-Confirm, Anti-Paste) -->
+        <Modal
+            :show="isDeleteModalOpen"
+            maxWidth="md"
+            @close="closeDeleteModal"
+        >
+            <div class="space-y-4">
+                <div>
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                        Hapus Perusahaan Klien
+                    </h3>
+                    <p class="text-sm text-slate-500 mt-2">
+                        Seluruh data perusahaan, akun pemilik, dan data karyawan akan dihapus permanen dan tindakan ini tidak dapat dibatalkan.
+                    </p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200/80 space-y-1.5">
+                    <p class="text-xs text-rose-800">
+                        Untuk melanjutkan, ketik ulang nama perusahaan di bawah ini secara manual:
+                    </p>
+                    <p class="text-sm font-bold text-rose-950 select-none font-mono tracking-tight">
+                        {{ companyToDelete?.name }}
+                    </p>
+                </div>
+
+                <div>
+                    <label for="delete-company-confirm" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Konfirmasi Nama Perusahaan
+                    </label>
+                    <input
+                        id="delete-company-confirm"
+                        v-model="deleteConfirmText"
+                        type="text"
+                        autocomplete="off"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        @paste.prevent="handlePasteBlocked"
+                        @drop.prevent="handlePasteBlocked"
+                        placeholder="Ketik nama perusahaan persis seperti di atas..."
+                        class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-all"
+                        :class="isDeleteConfirmed
+                            ? 'border-rose-500 ring-2 ring-rose-500/20 bg-white'
+                            : 'border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 bg-white'"
+                    />
+                    <p v-if="pasteBlockedNotice" class="mt-1.5 text-xs text-amber-700 font-medium">
+                        Tempel teks (paste) dinonaktifkan. Silakan ketik ulang secara manual.
+                    </p>
+                </div>
+            </div>
+
+            <template #footer>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    :disabled="deleteForm.processing"
+                    @click="closeDeleteModal"
+                >
+                    Batal
+                </Button>
+                <Button
+                    type="button"
+                    variant="danger"
+                    :loading="deleteForm.processing"
+                    :disabled="deleteForm.processing || !isDeleteConfirmed"
+                    class="disabled:opacity-45 disabled:cursor-not-allowed"
+                    @click="executeDelete"
+                >
+                    {{ deleteForm.processing ? 'Menghapus...' : 'Ya, Hapus' }}
+                </Button>
+            </template>
+        </Modal>
     </AppLayout>
 </template>

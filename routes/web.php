@@ -8,6 +8,8 @@ use App\Http\Controllers\Web\Admin\DashboardController as AdminDashboardControll
 use App\Http\Controllers\Web\Admin\CompanyController as AdminCompanyController;
 use App\Http\Controllers\Web\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Web\Admin\TransactionController as AdminTransactionController;
+use App\Http\Controllers\Web\Admin\PaymentTesterController as AdminPaymentTesterController;
+use App\Http\Controllers\Web\Admin\ProfileController as AdminProfileController;
 use App\Http\Controllers\Web\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\Web\Owner\Management\Company\ProfileController as CompanyProfileController;
 use App\Http\Controllers\Web\Owner\Management\Company\BranchController;
@@ -49,6 +51,37 @@ Route::get('/', function () {
 Route::get('/pricing', fn () => redirect('/'))->name('pricing');
 Route::get('/privacy', fn () => redirect('/'))->name('privacy');
 Route::get('/terms', fn () => redirect('/'))->name('terms');
+Route::get('/payments/status', function (\App\Services\SubscriptionService $subscriptionService) {
+    $externalId = request('external_id');
+    $status = request('status', 'success');
+
+    if (is_string($externalId) && $externalId !== '') {
+        $transaction = \App\Models\SubscriptionTransaction::where('external_id', $externalId)->first();
+        if (
+            $transaction
+            && $transaction->status === \App\Models\SubscriptionTransaction::STATUS_PENDING
+            && !empty($transaction->xendit_invoice_id)
+        ) {
+            try {
+                $transaction = $subscriptionService->syncTransactionFromXendit($transaction);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Auto-sync /payments/status gagal', [
+                    'external_id' => $externalId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($transaction && $transaction->status === \App\Models\SubscriptionTransaction::STATUS_PAID) {
+            $status = 'success';
+        }
+    }
+
+    return response()->view('payments.status', [
+        'status' => $status,
+        'externalId' => $externalId,
+    ]);
+})->name('payments.status');
 
 // General Auth (Tenant: Owner & Employee)
 Route::middleware('guest')->group(function () {
@@ -72,7 +105,7 @@ Route::middleware('auth')->group(function () {
     // =========================================================================
     // Unified Management Web Routes (Owner & Authorized Employees via RBAC)
     // =========================================================================
-    Route::middleware(['role:owner,employee'])->name('owner.')->group(function () {
+    Route::middleware(['role:owner,employee', 'web.subscription'])->name('owner.')->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\Web\Owner\DashboardController::class, 'index'])->name('dashboard');
 
         // Notifications
@@ -350,9 +383,27 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::resource('companies', AdminCompanyController::class);
         Route::get('/plans', [AdminPlanController::class, 'index'])->name('plans.index');
+        Route::put('/plans/{plan}', [AdminPlanController::class, 'update'])->name('plans.update');
         Route::get('/transactions', [AdminTransactionController::class, 'index'])->name('transactions.index');
+        Route::get('/transactions/{transaction}', [AdminTransactionController::class, 'show'])->name('transactions.show');
+        Route::post('/transactions/{transaction}/sync', [AdminTransactionController::class, 'sync'])->name('transactions.sync');
+        Route::prefix('payment-tester')->name('payment-tester.')->group(function () {
+            Route::get('/', [AdminPaymentTesterController::class, 'index'])->name('index');
+            Route::post('/invoices', [AdminPaymentTesterController::class, 'createInvoice'])->name('invoices.create');
+            Route::post('/invoices/{transaction}/sync', [AdminPaymentTesterController::class, 'syncInvoice'])->name('invoices.sync');
+            Route::post('/invoices/{transaction}/simulate-paid', [AdminPaymentTesterController::class, 'simulatePaid'])->name('invoices.simulate-paid');
+            Route::post('/invoices/{transaction}/expire', [AdminPaymentTesterController::class, 'expireInvoice'])->name('invoices.expire');
+            Route::delete('/invoices/{transaction}', [AdminPaymentTesterController::class, 'destroyInvoice'])->name('invoices.destroy');
+        });
         Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
+
+        Route::prefix('profile')->name('profile.')->group(function () {
+            Route::get('/edit', [AdminProfileController::class, 'edit'])->name('edit');
+            Route::match(['put', 'post'], '/', [AdminProfileController::class, 'update'])->name('update');
+            Route::get('/password', [AdminProfileController::class, 'passwordView'])->name('password');
+            Route::put('/password', [AdminProfileController::class, 'password'])->name('password.update');
+        });
     });
 });
 

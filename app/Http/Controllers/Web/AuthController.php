@@ -33,6 +33,20 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             if ($user->role === 'owner' || $user->role === 'employee') {
+                $company = $user->getCompany();
+                if ($company) {
+                    $subCheck = app(\App\Services\SubscriptionService::class)->checkFeatureAccess($company, 'web_dashboard');
+                    if (!$subCheck['allowed']) {
+                        Auth::logout();
+                        $request->session()->invalidate();
+                        $request->session()->regenerateToken();
+
+                        return back()->withErrors([
+                            'email' => 'Akses Web Dashboard hanya tersedia untuk perusahaan dengan paket Trial atau Premium aktif. Silakan aktivasi atau perpanjang melalui aplikasi mobile.',
+                        ])->onlyInput('email');
+                    }
+                }
+
                 return redirect()->intended(route('owner.dashboard'));
             }
 

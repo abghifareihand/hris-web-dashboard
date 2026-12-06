@@ -33,12 +33,8 @@ const formatDate = (dateStr) => {
             <!-- Header Section -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20 mb-2">
-                        <span class="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></span>
-                        Platform Super Administrator
-                    </div>
                     <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Ringkasan Sistem Multi-Tenant</h1>
-                    <p class="text-sm text-slate-500 mt-0.5">Monitoring seluruh klien perusahaan, pertumbuhan tenant, dan utilisasi SaaS Frans HRIS.</p>
+                    <p class="text-sm text-slate-500 mt-1">Monitoring seluruh klien perusahaan, pertumbuhan tenant, dan utilisasi SaaS Frans HRIS.</p>
                 </div>
                 <div class="flex items-center gap-3">
                     <Link

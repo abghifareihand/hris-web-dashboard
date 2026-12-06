@@ -135,6 +135,11 @@ class EmployeeController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menambahkan karyawan di divisi ini.');
         }
 
+        $quotaCheck = app(\App\Services\SubscriptionService::class)->checkResourceQuota($company, 'employees');
+        if (!$quotaCheck['allowed']) {
+            return redirect()->back()->withInput()->with('error', $quotaCheck['message']);
+        }
+
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email', 'unique:employees,email'],

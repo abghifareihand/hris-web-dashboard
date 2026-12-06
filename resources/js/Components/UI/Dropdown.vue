@@ -270,17 +270,17 @@ const isPlaceholderState = computed(() => {
             {{ label }}
         </label>
 
-        <!-- Trigger Button (Matches Input.vue height, border, and emerald aura focus) -->
+        <!-- Trigger Button (Matches Input.vue height, border, and focus aura) -->
         <button
             type="button"
             @click="toggleDropdown"
             :disabled="disabled"
             :class="[
-                'w-full flex items-center justify-between gap-2 bg-white font-normal transition-all select-none border text-left outline-none',
+                'ui-dropdown-trigger w-full flex items-center justify-between gap-2 bg-white font-normal transition-all select-none border text-left outline-none',
                 sizeClasses.button,
                 disabled ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'cursor-pointer',
                 isOpen
-                    ? 'border-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.15)] text-slate-900 bg-white'
+                    ? 'ui-dropdown-open border-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.15)] text-slate-900 bg-white'
                     : error
                         ? 'border-rose-400 shadow-[0_0_0_3px_rgba(244,63,94,0.15)] text-slate-900'
                         : 'border-slate-300 hover:border-slate-400 text-slate-900',
@@ -299,8 +299,8 @@ const isPlaceholderState = computed(() => {
 
             <!-- Rotating Chevron Arrow -->
             <svg
-                class="w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ml-1.5"
-                :class="{ 'rotate-180 text-emerald-500': isOpen }"
+                class="ui-dropdown-chevron w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ml-1.5"
+                :class="{ 'rotate-180 text-emerald-500 is-open': isOpen }"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -342,7 +342,7 @@ const isPlaceholderState = computed(() => {
                             type="text"
                             v-model="searchQuery"
                             :placeholder="searchPlaceholder"
-                            class="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-emerald-500 focus:bg-white transition-all text-slate-800 placeholder-slate-400"
+                            class="ui-dropdown-search w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-emerald-500 focus:bg-white transition-all text-slate-800 placeholder-slate-400"
                             @keydown.esc="closeDropdown"
                         />
                     </div>
@@ -367,7 +367,7 @@ const isPlaceholderState = computed(() => {
                         'w-full flex items-center justify-between transition-colors text-left cursor-pointer group select-none',
                         sizeClasses.item,
                         isSelected(opt.value)
-                            ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                            ? 'ui-dropdown-option-active bg-emerald-50 text-emerald-700 font-semibold'
                             : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-normal',
                     ]"
                 >
@@ -384,7 +384,7 @@ const isPlaceholderState = computed(() => {
                     <!-- Checkmark for selected item -->
                     <svg
                         v-if="isSelected(opt.value)"
-                        class="w-4 h-4 text-emerald-600 shrink-0 ml-2"
+                        class="ui-dropdown-check w-4 h-4 text-emerald-600 shrink-0 ml-2"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"

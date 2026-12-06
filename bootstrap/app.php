@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'permission' => \App\Http\Middleware\CheckWebPermission::class,
             'api.permission' => \App\Http\Middleware\CheckApiPermission::class,
+            'web.subscription' => \App\Http\Middleware\EnsureWebSubscriptionActive::class,
+            'api.subscription' => \App\Http\Middleware\CheckApiSubscription::class,
         ]);
 
         $middleware->redirectUsersTo(function (Request $request) {

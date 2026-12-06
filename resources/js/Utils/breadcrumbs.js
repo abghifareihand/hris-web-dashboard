@@ -433,31 +433,52 @@ export function getBreadcrumbs(currentRoute, component = '') {
     // 2. ADMIN (SUPER ADMIN) ROUTES
     // ==========================================
     if (isRoute('admin.dashboard')) {
-        return [{ label: 'Dashboard Master' }];
+        return [{ label: 'Dashboard' }];
     }
-    if (isRoute('admin.companies.*')) {
+    if (isRoute('admin.companies.create')) {
         return [
-            { label: 'Master Data' },
-            { label: 'Perusahaan' },
+            { label: 'Perusahaan Tenant', href: safeRoute('admin.companies.index') },
+            { label: 'Daftarkan Perusahaan' },
         ];
     }
-    if (isRoute('admin.plans.*')) {
+    if (isRoute('admin.companies.edit')) {
         return [
-            { label: 'Master Data' },
-            { label: 'Paket Langganan' },
+            { label: 'Perusahaan Tenant', href: safeRoute('admin.companies.index') },
+            { label: 'Edit Perusahaan' },
+        ];
+    }
+    if (isRoute('admin.companies.*')) {
+        return [{ label: 'Perusahaan Tenant' }];
+    }
+    if (isRoute('admin.plans.*')) {
+        return [{ label: 'Paket Langganan' }];
+    }
+    if (isRoute('admin.transactions.show')) {
+        return [
+            { label: 'Transaksi & Tagihan', href: safeRoute('admin.transactions.index') },
+            { label: 'Detail Transaksi' },
+        ];
+    }
+    if (isRoute('admin.transactions.edit')) {
+        return [
+            { label: 'Transaksi & Tagihan', href: safeRoute('admin.transactions.index') },
+            { label: 'Edit Transaksi' },
         ];
     }
     if (isRoute('admin.transactions.*')) {
-        return [
-            { label: 'Keuangan' },
-            { label: 'Transaksi' },
-        ];
+        return [{ label: 'Transaksi & Tagihan' }];
+    }
+    if (isRoute('admin.payment-tester.*')) {
+        return [{ label: 'Simulasi Xendit' }];
     }
     if (isRoute('admin.settings.*')) {
-        return [
-            { label: 'Sistem' },
-            { label: 'Pengaturan Master' },
-        ];
+        return [{ label: 'Pengaturan Platform' }];
+    }
+    if (isRoute('admin.profile.edit')) {
+        return [{ label: 'Edit Profil' }];
+    }
+    if (isRoute('admin.profile.password*')) {
+        return [{ label: 'Ganti Kata Sandi' }];
     }
 
     // Default fallback based on component name if not matched

@@ -96,6 +96,11 @@ class PendingEmployeeController extends Controller
             return redirect()->back()->with('error', 'Email pendaftar sudah terdaftar di sistem.');
         }
 
+        $quotaCheck = app(\App\Services\SubscriptionService::class)->checkResourceQuota($company, 'employees');
+        if (!$quotaCheck['allowed']) {
+            return redirect()->back()->with('error', $quotaCheck['message']);
+        }
+
         try {
             DB::beginTransaction();
 

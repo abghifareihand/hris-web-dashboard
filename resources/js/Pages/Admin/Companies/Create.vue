@@ -1,17 +1,65 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import Input from '@/Components/UI/Input.vue';
+import Select from '@/Components/UI/Select.vue';
+import Button from '@/Components/UI/Button.vue';
+import { indonesiaRegions, businessTypes } from '@/data/indonesiaRegions';
 
 const form = useForm({
     company_name: '',
     business_type: '',
+    company_email: '',
+    phone: '',
     province: '',
     city: '',
-    phone: '',
     name: '',
     email: '',
     password: '',
 });
+
+const businessTypeOptions = computed(() =>
+    businessTypes.map((item) => ({
+        value: item,
+        label: item,
+    }))
+);
+
+const provinceOptions = computed(() =>
+    indonesiaRegions.map((region) => ({
+        value: region.name,
+        label: region.name,
+    }))
+);
+
+const cityOptions = computed(() => {
+    if (!form.province) return [];
+    const region = indonesiaRegions.find(
+        (r) => r.name.toLowerCase() === form.province.toLowerCase()
+    );
+    if (!region || !region.cities) return [];
+
+    return region.cities.map((city) => ({
+        value: city,
+        label: city,
+    }));
+});
+
+const handleProvinceChange = (newProvince) => {
+    form.province = newProvince;
+    const region = indonesiaRegions.find(
+        (r) => r.name.toLowerCase() === (newProvince || '').toLowerCase()
+    );
+    if (
+        !region ||
+        !region.cities.some(
+            (c) => c.toLowerCase() === (form.city || '').toLowerCase()
+        )
+    ) {
+        form.city = '';
+    }
+};
 
 const submit = () => {
     form.post(route('admin.companies.store'));
@@ -24,183 +72,142 @@ const submit = () => {
     <AppLayout>
         <div class="w-full space-y-6">
             <!-- Header Section -->
-            <div class="flex items-center gap-4">
+            <div class="flex items-start gap-3.5 sm:gap-4">
                 <Link
                     :href="route('admin.companies.index')"
-                    class="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition shadow-xs"
+                    class="group inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-slate-200/80 text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50 shadow-xs transition-all shrink-0 mt-0.5"
+                    title="Kembali ke Perusahaan Tenant"
                 >
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg class="w-5 h-5 transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
                 </Link>
                 <div>
                     <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Daftarkan Perusahaan Klien Baru</h1>
-                    <p class="text-sm text-slate-500 mt-0.5">Buat entitas perusahaan tenant dan akun pemilik pertama.</p>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Buat entitas perusahaan tenant dan akun pemilik pertama.</p>
                 </div>
             </div>
 
-            <!-- Form Card -->
+            <!-- Form -->
             <form @submit.prevent="submit" class="space-y-6">
                 <!-- Company Information Card -->
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">
-                    <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Informasi Perusahaan Klien</h2>
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+                    <div class="px-6 py-4 border-b border-slate-100 rounded-t-2xl">
+                        <h2 class="text-base font-bold text-slate-900">Informasi Perusahaan Klien</h2>
+                    </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Nama Perusahaan <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
+                    <div class="p-6 space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <Input
+                                label="Nama Perusahaan"
                                 v-model="form.company_name"
-                                class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
                                 placeholder="PT Contoh Teknologi Nusantara"
+                                :error="form.errors.company_name"
                                 required
                             />
-                            <p v-if="form.errors.company_name" class="text-xs text-rose-500 mt-1">
-                                {{ form.errors.company_name }}
-                            </p>
-                        </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Sektor / Tipe Bisnis <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
+                            <Select
+                                label="Bidang Usaha"
                                 v-model="form.business_type"
-                                class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
-                                placeholder="Teknologi, Ritel, F&B, Jasa"
+                                :options="businessTypeOptions"
+                                placeholder="Pilih Bidang Usaha"
+                                searchable
+                                :error="form.errors.business_type"
                                 required
                             />
-                            <p v-if="form.errors.business_type" class="text-xs text-rose-500 mt-1">
-                                {{ form.errors.business_type }}
-                            </p>
                         </div>
-                    </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Provinsi <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <Input
+                                label="Email Perusahaan"
+                                type="email"
+                                v-model="form.company_email"
+                                placeholder="info@perusahaan.com"
+                                :error="form.errors.company_email"
+                                required
+                            />
+
+                            <Input
+                                label="Nomor Telepon Kantor / Hotline"
+                                v-model="form.phone"
+                                placeholder="021-12345678"
+                                :error="form.errors.phone"
+                                required
+                            />
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <Select
+                                label="Provinsi"
                                 v-model="form.province"
-                                class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
-                                placeholder="DKI Jakarta"
+                                :options="provinceOptions"
+                                placeholder="Pilih Provinsi"
+                                searchable
+                                :error="form.errors.province"
                                 required
+                                @change="handleProvinceChange"
                             />
-                            <p v-if="form.errors.province" class="text-xs text-rose-500 mt-1">
-                                {{ form.errors.province }}
-                            </p>
-                        </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Kota / Kabupaten <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
+                            <Select
+                                label="Kota / Kabupaten"
                                 v-model="form.city"
-                                class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
-                                placeholder="Jakarta Selatan"
+                                :options="cityOptions"
+                                :placeholder="form.province ? 'Pilih Kota / Kabupaten' : 'Pilih Provinsi terlebih dahulu'"
+                                :disabled="!form.province || cityOptions.length === 0"
+                                searchable
+                                :error="form.errors.city"
                                 required
                             />
-                            <p v-if="form.errors.city" class="text-xs text-rose-500 mt-1">
-                                {{ form.errors.city }}
-                            </p>
                         </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                            Nomor Telepon Kantor / Hotline <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            v-model="form.phone"
-                            class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
-                            placeholder="021-12345678"
-                            required
-                        />
-                        <p v-if="form.errors.phone" class="text-xs text-rose-500 mt-1">
-                            {{ form.errors.phone }}
-                        </p>
                     </div>
                 </div>
 
                 <!-- Owner Account Information Card -->
-                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">
-                    <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Akun Pemilik Utama (Company Owner)</h2>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Nama Pemilik <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                v-model="form.name"
-                                class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
-                                placeholder="Nama lengkap pemilik"
-                                required
-                            />
-                            <p v-if="form.errors.name" class="text-xs text-rose-500 mt-1">
-                                {{ form.errors.name }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Email Login Utama <span class="text-rose-500">*</span>
-                            </label>
-                            <input
-                                type="email"
-                                v-model="form.email"
-                                class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
-                                placeholder="owner@perusahaan.com"
-                                required
-                            />
-                            <p v-if="form.errors.email" class="text-xs text-rose-500 mt-1">
-                                {{ form.errors.email }}
-                            </p>
-                        </div>
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+                    <div class="px-6 py-4 border-b border-slate-100 rounded-t-2xl">
+                        <h2 class="text-base font-bold text-slate-900">Akun Pemilik Utama (Company Owner)</h2>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                            Kata Sandi Awal <span class="text-rose-500">*</span>
-                        </label>
-                        <input
+                    <div class="p-6 space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <Input
+                                label="Nama Pemilik"
+                                v-model="form.name"
+                                placeholder="Nama lengkap pemilik"
+                                :error="form.errors.name"
+                                required
+                            />
+
+                            <Input
+                                label="Email Login Utama"
+                                type="email"
+                                v-model="form.email"
+                                placeholder="owner@perusahaan.com"
+                                :error="form.errors.email"
+                                required
+                            />
+                        </div>
+
+                        <Input
+                            label="Kata Sandi Awal"
                             type="password"
+                            password-toggle
                             v-model="form.password"
-                            class="w-full text-sm rounded-xl border-slate-200 focus:border-orange-500 focus:ring-orange-500/20 transition-colors"
                             placeholder="Minimal 8 karakter"
+                            :error="form.errors.password"
                             required
                         />
-                        <p v-if="form.errors.password" class="text-xs text-rose-500 mt-1">
-                            {{ form.errors.password }}
-                        </p>
                     </div>
                 </div>
 
                 <!-- Submit Button Group -->
                 <div class="flex items-center justify-end gap-3 pt-2">
-                    <Link
-                        :href="route('admin.companies.index')"
-                        class="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
-                    >
-                        Batal
+                    <Link :href="route('admin.companies.index')">
+                        <Button variant="ghost" type="button">Batal</Button>
                     </Link>
-                    <button
-                        type="submit"
-                        :disabled="form.processing"
-                        class="inline-flex items-center gap-2 px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-orange-500/20 active:scale-[0.99] disabled:opacity-50"
-                    >
-                        <span v-if="form.processing">Mendaftarkan...</span>
-                        <span v-else>Daftarkan Perusahaan</span>
-                    </button>
+                    <Button variant="accent" type="submit" :loading="form.processing">
+                        {{ form.processing ? 'Mendaftarkan...' : 'Daftarkan Perusahaan' }}
+                    </Button>
                 </div>
             </form>
         </div>

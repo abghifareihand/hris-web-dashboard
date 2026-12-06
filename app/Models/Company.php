@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Company extends Model
 {
@@ -15,9 +16,26 @@ class Company extends Model
 
     protected $appends = ['name'];
 
+    protected static function booted(): void
+    {
+        static::created(function (Company $company) {
+            app(\App\Services\SubscriptionService::class)->initializeTrialForCompany($company);
+        });
+    }
+
     public function getNameAttribute(): ?string
     {
         return $this->attributes['name'] ?? $this->attributes['name_company'] ?? null;
+    }
+
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(CompanySubscription::class);
+    }
+
+    public function subscriptionTransactions(): HasMany
+    {
+        return $this->hasMany(SubscriptionTransaction::class);
     }
 
     public function owner(): BelongsTo

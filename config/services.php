@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'xendit' => [
+        'secret_key' => env('XENDIT_SECRET_KEY'),
+        'callback_token' => env('XENDIT_CALLBACK_TOKEN', env('XENDIT_WEBHOOK_TOKEN')),
+        'payment_methods' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('XENDIT_PAYMENT_METHODS', ''))
+        ))),
+    ],
+
 ];

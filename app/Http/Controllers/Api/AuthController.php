@@ -500,12 +500,18 @@ class AuthController extends Controller
             $user->load('company');
         }
 
+        $company = $user->getCompany();
+        $subscription = $company
+            ? app(\App\Services\SubscriptionService::class)->getSummary($company)
+            : null;
+
         return response()->json([
             'status' => true,
             'message' => 'Login berhasil.',
             'access_token' => $token,
             'web_dashboard_url' => rtrim(config('app.url') ?: $request->root(), '/') . '/login',
             'user' => $user->toArray(),
+            'subscription' => $subscription,
         ]);
     }
 
@@ -523,6 +529,10 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         $user = $request->user();
+        $company = $user->getCompany();
+        $subscription = $company
+            ? app(\App\Services\SubscriptionService::class)->getSummary($company)
+            : null;
 
         return response()->json([
             'status' => true,
@@ -545,6 +555,7 @@ class AuthController extends Controller
                 'created_at' => Carbon::parse($user->created_at ?? now())->format('Y-m-d H:i:s'),
                 'updated_at' => Carbon::parse($user->updated_at ?? $user->created_at ?? now())->format('Y-m-d H:i:s'),
             ],
+            'subscription' => $subscription,
         ]);
     }
 
@@ -559,6 +570,11 @@ class AuthController extends Controller
             ], 403);
         }
 
+        $company = $user->getCompany();
+        $subscription = $company
+            ? app(\App\Services\SubscriptionService::class)->getSummary($company)
+            : null;
+
         return response()->json([
             'status' => true,
             'message' => 'Profil company berhasil diambil.',
@@ -566,6 +582,7 @@ class AuthController extends Controller
             'permissions' => $user->getEffectivePermissions('mobile'),
             'allowed_branches' => $user->getAllowedBranchIds(),
             'allowed_divisions' => $user->getAllowedDivisionIds(),
+            'subscription' => $subscription,
         ]);
     }
 
@@ -580,6 +597,11 @@ class AuthController extends Controller
             ], 403);
         }
 
+        $company = $user->getCompany();
+        $subscription = $company
+            ? app(\App\Services\SubscriptionService::class)->getSummary($company)
+            : null;
+
         return response()->json([
             'status' => true,
             'message' => 'Profil employee berhasil diambil.',
@@ -587,6 +609,7 @@ class AuthController extends Controller
             'permissions' => $user->getEffectivePermissions('mobile'),
             'allowed_branches' => $user->getAllowedBranchIds(),
             'allowed_divisions' => $user->getAllowedDivisionIds(),
+            'subscription' => $subscription,
         ]);
     }
 

@@ -45,6 +45,16 @@ watch(
 );
 
 watch(
+    () => authUser.value?.role,
+    (role) => {
+        if (typeof document !== 'undefined') {
+            document.body.classList.toggle('admin-theme', role === 'admin');
+        }
+    },
+    { immediate: true }
+);
+
+watch(
     () => page.props.auth?.recentNotifications,
     (val) => {
         if (Array.isArray(val)) {
@@ -507,6 +517,9 @@ onUnmounted(() => {
     document.removeEventListener('click', handleGlobalClick);
     document.removeEventListener('keydown', handleGlobalKeydown);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
+    if (typeof document !== 'undefined') {
+        document.body.classList.remove('admin-theme');
+    }
 });
 
 
@@ -753,7 +766,10 @@ const logout = () => {
         />
 
         <!-- Main Content Wrapper -->
-        <div class="flex-1 flex flex-col h-screen overflow-hidden bg-slate-100/70 relative">
+        <div
+            :class="{ 'admin-theme': authUser?.role === 'admin' }"
+            class="flex-1 flex flex-col h-screen overflow-hidden bg-slate-100/70 relative"
+        >
             <!-- Top Header (1:1 with owner.blade.php) -->
             <header class="h-16 flex-shrink-0 bg-white/70 backdrop-blur-md border-b border-slate-200/60 flex items-center justify-between px-4 lg:px-6 sticky top-0 z-30 shadow-xs transition-all duration-300">
                 <!-- Left: Toggle & Breadcrumb -->
@@ -1052,6 +1068,30 @@ const logout = () => {
                                             @click="isUserDropdownOpen = false"
                                             class="dropdown-item"
                                             :class="{ 'active': route().current('owner.profile.password*') }"
+                                        >
+                                            <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                                            </svg>
+                                            <span>Ganti Kata Sandi</span>
+                                        </Link>
+                                    </template>
+                                    <template v-else>
+                                        <Link
+                                            :href="route('admin.profile.edit')"
+                                            @click="isUserDropdownOpen = false"
+                                            class="dropdown-item"
+                                            :class="{ 'active': route().current('admin.profile.edit') }"
+                                        >
+                                            <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                            </svg>
+                                            <span>Edit Profil</span>
+                                        </Link>
+                                        <Link
+                                            :href="route('admin.profile.password')"
+                                            @click="isUserDropdownOpen = false"
+                                            class="dropdown-item"
+                                            :class="{ 'active': route().current('admin.profile.password*') }"
                                         >
                                             <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />

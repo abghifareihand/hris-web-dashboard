@@ -1028,6 +1028,11 @@ input[type="radio"]:focus {
     color: var(--color-primary-700);
 }
 
+.badge-accent {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
 .badge-success {
     background: #ecfdf5;
     color: #047857;
@@ -1525,4 +1530,100 @@ input[type="radio"]:focus {
     visibility: hidden !important;
     opacity: 0 !important;
     pointer-events: none !important;
+}
+
+/* ============================================
+   ADMIN PORTAL FORM INPUTS & SCROLLBAR (Orange Theme)
+   ============================================ */
+.admin-theme .input:focus,
+.admin-theme select.input:focus,
+.admin-theme textarea.input:focus {
+    border-color: var(--color-accent-500) !important;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16) !important;
+}
+
+.admin-theme .focus-within\:border-emerald-500:focus-within {
+    border-color: var(--color-accent-500) !important;
+}
+
+.admin-theme .focus-within\:ring-emerald-500\/20:focus-within {
+    --tw-ring-color: rgba(249, 115, 22, 0.16) !important;
+}
+
+.admin-theme input[type="checkbox"],
+.admin-theme input[type="radio"] {
+    accent-color: var(--color-accent-600) !important;
+}
+
+.admin-theme input[type="checkbox"]:checked,
+.admin-theme input[type="radio"]:checked {
+    background-color: var(--color-accent-600) !important;
+    border-color: var(--color-accent-600) !important;
+}
+
+.admin-theme::selection,
+.admin-theme *::selection {
+    background-color: var(--color-accent-500);
+    color: #ffffff;
+}
+
+.admin-theme .dropdown-item:hover {
+    color: var(--color-accent-600);
+}
+
+.admin-theme .dropdown-item.active {
+    background-color: #fff7ed !important;
+    color: #c2410c !important;
+    border-right: 3px solid #ea580c !important;
+}
+
+.admin-theme .dropdown-item.active svg {
+    color: #ea580c !important;
+}
+
+.admin-theme .ui-dropdown-trigger.ui-dropdown-open {
+    border-color: var(--color-accent-500) !important;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.16) !important;
+}
+
+.admin-theme .ui-dropdown-chevron.is-open {
+    color: var(--color-accent-500) !important;
+}
+
+.admin-theme .ui-dropdown-search:focus {
+    border-color: var(--color-accent-500) !important;
+}
+
+.admin-theme .ui-dropdown-option-active {
+    background-color: var(--color-accent-50) !important;
+    color: var(--color-accent-700) !important;
+}
+
+.admin-theme .ui-dropdown-option-active .ui-dropdown-check {
+    color: var(--color-accent-600) !important;
+}
+
+.admin-theme .btn-primary {
+    background: linear-gradient(135deg, var(--color-accent-500) 0%, var(--color-accent-600) 100%) !important;
+    box-shadow: 0 2px 8px 0 rgba(234, 88, 12, 0.3) !important;
+}
+
+.admin-theme .btn-primary:hover {
+    background: linear-gradient(135deg, var(--color-accent-600) 0%, var(--color-accent-700) 100%) !important;
+    box-shadow: 0 4px 12px 0 rgba(234, 88, 12, 0.4) !important;
+}
+
+.admin-theme .btn-secondary {
+    color: var(--color-accent-600) !important;
+    border-color: var(--color-accent-500) !important;
+}
+
+.admin-theme .btn-secondary:hover {
+    background: var(--color-accent-50) !important;
+    border-color: var(--color-accent-600) !important;
+    box-shadow: 0 2px 6px rgba(249, 115, 22, 0.15) !important;
+}
+
+.admin-sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(234, 88, 12, 0.75);
 }
