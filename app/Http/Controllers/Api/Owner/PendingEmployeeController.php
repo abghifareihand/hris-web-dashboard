@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Owner;
 
+use App\Exceptions\SubscriptionQuotaException;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\LeaveBalance;
@@ -174,6 +175,21 @@ class PendingEmployeeController extends Controller
         try {
             DB::beginTransaction();
 
+            $pending = PendingEmployee::where('company_id', $company->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->find($id);
+
+            if (!$pending) {
+                DB::rollBack();
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Data calon karyawan sudah diproses atau tidak ditemukan.'
+                ], 404);
+            }
+
+            app(\App\Services\SubscriptionService::class)->lockAndAssertResourceQuota($company, 'employees');
+
             // 1. Create official User account
             $user = User::create([
                 'name'              => $pending->name,
@@ -252,6 +268,9 @@ class PendingEmployeeController extends Controller
                 ]
             ], 200);
 
+        } catch (SubscriptionQuotaException $e) {
+            DB::rollBack();
+            return $e->toApiResponse();
         } catch (\Throwable $e) {
             DB::rollBack();
             return response()->json([

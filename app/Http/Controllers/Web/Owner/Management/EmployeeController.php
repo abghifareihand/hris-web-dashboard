@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Owner\Management;
 
+use App\Exceptions\SubscriptionQuotaException;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\LeaveCategory;
@@ -177,8 +178,11 @@ class EmployeeController extends Controller
             'bpjs_ketenagakerjaan_number' => ['nullable', 'string', 'max:50'],
         ]);
 
-        DB::transaction(function () use ($request, $company) {
-            $user = User::create([
+        try {
+            DB::transaction(function () use ($request, $company) {
+                app(\App\Services\SubscriptionService::class)->lockAndAssertResourceQuota($company, 'employees');
+
+                $user = User::create([
                 'name' => $request->input('name'),
                 'email' => $request->input('email'),
                 'phone' => $request->input('phone'),
@@ -250,6 +254,9 @@ class EmployeeController extends Controller
                 ]);
             }
         });
+        } catch (SubscriptionQuotaException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('owner.management.employees.index')
             ->with('success', 'Karyawan baru berhasil ditambahkan.');

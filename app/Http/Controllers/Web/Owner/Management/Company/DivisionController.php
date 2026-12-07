@@ -53,6 +53,13 @@ class DivisionController extends Controller
 
     public function store(Request $request)
     {
+        $company = Auth::user()->company;
+
+        $quotaCheck = app(\App\Services\SubscriptionService::class)->checkResourceQuota($company, 'divisions');
+        if (!$quotaCheck['allowed']) {
+            return redirect()->back()->withInput()->with('error', $quotaCheck['message']);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'is_attendance_schedule' => 'nullable|boolean',
@@ -60,7 +67,7 @@ class DivisionController extends Controller
         ]);
 
         Division::create([
-            'company_id' => Auth::user()->company->id,
+            'company_id' => $company->id,
             'name' => $request->name,
             'is_attendance_schedule' => $request->boolean('is_attendance_schedule'),
             'is_attendance_radius' => $request->boolean('is_attendance_radius'),

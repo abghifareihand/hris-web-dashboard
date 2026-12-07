@@ -195,6 +195,8 @@ class SubscriptionPaymentTest extends TestCase
             'id' => 'xen_inv_12345',
             'external_id' => $externalId,
             'status' => 'PAID',
+            'amount' => 42000,
+            'paid_amount' => 42000,
             'payment_method' => 'QRIS',
             'payment_channel' => 'QRIS',
             'paid_at' => $utcPaidAt->format('Y-m-d\TH:i:s.000\Z'),
@@ -554,5 +556,139 @@ class SubscriptionPaymentTest extends TestCase
                 ],
             ])
             ->assertSessionHasErrors('payment_categories');
+    }
+
+    public function test_webhook_rejects_underpaid_or_missing_amount_payload(): void
+    {
+        Sanctum::actingAs($this->ownerUser);
+
+        $draftRes = $this->postJson('/api/owner/subscription/invoices', [
+            'months' => 1,
+            'extra_employees' => 1,
+        ])->assertStatus(201);
+
+        $txId = $draftRes->json('data.id');
+        $externalId = $draftRes->json('data.external_id');
+
+        // Missing amount/paid_amount rejected
+        $this->postJson('/api/webhooks/xendit/invoice', [
+            'id' => 'xen_missing_amt',
+            'external_id' => $externalId,
+            'status' => 'PAID',
+        ], [
+            'x-callback-token' => 'test_callback_token_123',
+        ])->assertStatus(422);
+
+        // Underpaid payload rejected
+        $this->postJson('/api/webhooks/xendit/invoice', [
+            'id' => 'xen_underpaid',
+            'external_id' => $externalId,
+            'status' => 'PAID',
+            'amount' => 42000,
+            'paid_amount' => 1000,
+        ], [
+            'x-callback-token' => 'test_callback_token_123',
+        ])->assertStatus(422);
+
+        $this->assertEquals('pending', SubscriptionTransaction::findOrFail($txId)->status);
+        $this->assertEquals('trial', $this->company->subscription()->first()->fresh()->status);
+    }
+
+    public function test_extra_quota_invoice_cannot_be_paid_or_grant_free_days_after_expiry(): void
+    {
+        $premiumPlan = SubscriptionPlan::where('slug', 'premium')->firstOrFail();
+
+        $this->company->subscription()->update([
+            'plan_id' => $premiumPlan->id,
+            'status' => 'active',
+            'starts_at' => now()->subDays(25),
+            'ends_at' => now()->addDays(5),
+        ]);
+
+        Sanctum::actingAs($this->ownerUser);
+
+        $draftRes = $this->postJson('/api/owner/subscription/invoices', [
+            'months' => 0,
+            'extra_employees' => 2,
+        ])->assertStatus(201);
+
+        $txId = $draftRes->json('data.id');
+        $externalId = $draftRes->json('data.external_id');
+        $totalAmount = (int) $draftRes->json('data.total_amount');
+
+        // Now subscription expires before the add-on invoice is paid
+        $expiredEndsAt = now()->subHour();
+        $this->company->subscription()->update([
+            'ends_at' => $expiredEndsAt,
+        ]);
+
+        // Paying via API pay endpoint is blocked
+        $this->postJson("/api/owner/subscription/invoices/{$txId}/pay")
+            ->assertStatus(422);
+
+        // Even if a previously created checkout link receives a PAID webhook after expiry, it must NOT grant 30 active days
+        $this->postJson('/api/webhooks/xendit/invoice', [
+            'id' => 'xen_stale_extra',
+            'external_id' => $externalId,
+            'status' => 'PAID',
+            'amount' => $totalAmount,
+            'paid_amount' => $totalAmount,
+            'paid_at' => now()->toIso8601String(),
+        ], [
+            'x-callback-token' => 'test_callback_token_123',
+        ])->assertStatus(200);
+
+        $subscription = $this->company->subscription()->first()->fresh();
+        $this->assertTrue($subscription->ends_at->isPast());
+        $this->assertEquals('expired', $subscription->effective_status);
+    }
+
+    public function test_web_organization_creation_enforces_configured_plan_quotas(): void
+    {
+        $premiumPlan = SubscriptionPlan::where('slug', 'premium')->firstOrFail();
+        $premiumPlan->update([
+            'max_branches' => 1,
+            'max_divisions' => 1,
+            'max_positions' => 1,
+            'max_shifts' => 1,
+        ]);
+
+        Shift::create([
+            'company_id' => $this->company->id,
+            'name' => 'Pagi',
+            'clock_in' => '08:00:00',
+            'clock_out' => '16:00:00',
+        ]);
+
+        $this->actingAs($this->ownerUser);
+
+        $this->post(route('owner.management.company.branches.store'), [
+            'name' => 'Cabang Kedua',
+            'code' => 'CB2',
+            'timezone' => 'WIB',
+            'radius' => 100,
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'address' => 'Bandung',
+        ])->assertSessionHas('error');
+
+        $this->post(route('owner.management.company.divisions.store'), [
+            'name' => 'Divisi Kedua',
+        ])->assertSessionHas('error');
+
+        $this->post(route('owner.management.company.positions.store'), [
+            'name' => 'Jabatan Kedua',
+        ])->assertSessionHas('error');
+
+        $this->post(route('owner.management.schedules.shifts.store'), [
+            'name' => 'Shift Kedua',
+            'clock_in' => '16:00',
+            'clock_out' => '23:00',
+        ])->assertSessionHas('error');
+
+        $this->assertEquals(1, Branch::where('company_id', $this->company->id)->count());
+        $this->assertEquals(1, Division::where('company_id', $this->company->id)->count());
+        $this->assertEquals(1, Position::where('company_id', $this->company->id)->count());
+        $this->assertEquals(1, Shift::where('company_id', $this->company->id)->count());
     }
 }

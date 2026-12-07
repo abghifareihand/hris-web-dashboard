@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Owner\Management;
 
+use App\Exceptions\SubscriptionQuotaException;
 use App\Http\Controllers\Controller;
 use App\Models\PendingEmployee;
 use App\Models\User;
@@ -104,6 +105,18 @@ class PendingEmployeeController extends Controller
         try {
             DB::beginTransaction();
 
+            $pending = PendingEmployee::where('company_id', $company->id)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->find($id);
+
+            if (!$pending) {
+                DB::rollBack();
+                return redirect()->back()->with('error', 'Data calon karyawan sudah diproses atau tidak ditemukan.');
+            }
+
+            app(\App\Services\SubscriptionService::class)->lockAndAssertResourceQuota($company, 'employees');
+
             $user = User::create([
                 'name' => $pending->name,
                 'email' => $pending->email,
@@ -146,6 +159,9 @@ class PendingEmployeeController extends Controller
             return redirect()->route('owner.management.employees.pending.index')
                 ->with('success', 'Karyawan berhasil disetujui dan ditambahkan.');
 
+        } catch (SubscriptionQuotaException $e) {
+            DB::rollBack();
+            return redirect()->back()->with('error', $e->getMessage());
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->with('error', 'Gagal memproses persetujuan: ' . $e->getMessage());

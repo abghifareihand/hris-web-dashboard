@@ -49,13 +49,19 @@ class ScheduleController extends Controller
 
     public function storeShift(Request $request)
     {
+        $company = auth()->user()->company;
+
+        $quotaCheck = app(\App\Services\SubscriptionService::class)->checkResourceQuota($company, 'shifts');
+        if (!$quotaCheck['allowed']) {
+            return redirect()->back()->withInput()->with('error', $quotaCheck['message']);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'clock_in' => 'required|date_format:H:i',
             'clock_out' => 'required|date_format:H:i',
         ]);
 
-        $company = auth()->user()->company;
         Shift::create([
             'company_id' => $company->id,
             'name' => $request->name,

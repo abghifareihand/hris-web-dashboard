@@ -158,6 +158,8 @@ class PaymentTesterController extends Controller
             'id' => $transaction->xendit_invoice_id ?? 'SIM-' . $transaction->id,
             'external_id' => $transaction->external_id,
             'status' => 'PAID',
+            'amount' => $transaction->total_amount,
+            'paid_amount' => $transaction->total_amount,
             'payment_method' => 'SIMULATION',
             'payment_channel' => 'QRIS',
             'paid_at' => now()->toIso8601String(),

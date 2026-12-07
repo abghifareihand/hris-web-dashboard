@@ -68,6 +68,11 @@ class PositionController extends Controller
     {
         $company = Auth::user()->company;
 
+        $quotaCheck = app(\App\Services\SubscriptionService::class)->checkResourceQuota($company, 'positions');
+        if (!$quotaCheck['allowed']) {
+            return redirect()->back()->withInput()->with('error', $quotaCheck['message']);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'branches' => 'nullable|array',

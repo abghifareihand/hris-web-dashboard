@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\SubscriptionQuotaException;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\CompanySubscription;
@@ -289,6 +290,7 @@ class SubscriptionService
                 'message' => 'Langganan perusahaan Anda telah berakhir. Silakan perpanjang atau beralih ke akun Free untuk melanjutkan.',
                 'limit' => null,
                 'current' => 0,
+                'subscription_status' => $status,
             ];
         }
 
@@ -298,9 +300,13 @@ class SubscriptionService
         $current = $counts[$resource] ?? 0;
 
         if ($limit !== null && ($current + $additional) > $limit) {
+            $extraHint = $resource === 'employees'
+                ? 'Silakan beli slot extra karyawan melalui menu Langganan.'
+                : 'Silakan upgrade atau hubungi Super Admin untuk penyesuaian kuota.';
+
             $message = $status === CompanySubscription::STATUS_FREE
                 ? "Batas maksimal {$label} pada akun Free ({$limit}) telah tercapai. Silakan upgrade ke Paket Premium."
-                : "Kuota {$label} Anda saat ini ({$limit}) telah tercapai. Silakan beli slot extra karyawan melalui menu Langganan.";
+                : "Kuota {$label} Anda saat ini ({$limit}) telah tercapai. {$extraHint}";
 
             return [
                 'allowed' => false,
@@ -308,6 +314,7 @@ class SubscriptionService
                 'message' => $message,
                 'limit' => $limit,
                 'current' => $current,
+                'subscription_status' => $status,
             ];
         }
 
@@ -317,7 +324,24 @@ class SubscriptionService
             'message' => null,
             'limit' => $limit,
             'current' => $current,
+            'subscription_status' => $status,
         ];
+    }
+
+    /**
+     * Lock the company row inside an active DB transaction and assert quota atomically
+     * to prevent concurrent creations/approvals from exceeding plan limits.
+     *
+     * @throws SubscriptionQuotaException
+     */
+    public function lockAndAssertResourceQuota(Company $company, string $resource, int $additional = 1): void
+    {
+        $lockedCompany = Company::whereKey($company->id)->lockForUpdate()->firstOrFail();
+        $check = $this->checkResourceQuota($lockedCompany, $resource, $additional);
+
+        if (!$check['allowed']) {
+            throw new SubscriptionQuotaException($resource, $check);
+        }
     }
 
     /**
@@ -474,6 +498,15 @@ class SubscriptionService
             throw new RuntimeException('Hanya tagihan dengan status Menunggu Pembayaran yang dapat dibayar.');
         }
 
+        if ($transaction->type === 'extra_quota' && (int) $transaction->months === 0) {
+            $company = $transaction->company;
+            $subscription = $company ? $this->resolveSubscription($company) : null;
+
+            if (!$subscription || $subscription->effective_status !== CompanySubscription::STATUS_ACTIVE) {
+                throw new RuntimeException('Paket Premium perusahaan Anda sudah berakhir. Tagihan tambah extra karyawan tidak dapat dibayar tanpa paket aktif; silakan buat tagihan perpanjangan paket.');
+            }
+        }
+
         if (
             $transaction->checkout_url
             && $transaction->expires_at
@@ -595,6 +628,15 @@ class SubscriptionService
             }
 
             if (in_array($remoteStatus, ['PAID', 'SETTLED'], true)) {
+                if (!empty($externalId) && $externalId !== $transaction->external_id) {
+                    throw new InvalidArgumentException('External ID pembayaran Xendit tidak cocok dengan transaksi.');
+                }
+
+                $reportedAmount = $payload['paid_amount'] ?? $payload['amount'] ?? null;
+                if ($reportedAmount === null || !is_numeric($reportedAmount) || (int) round((float) $reportedAmount) < (int) $transaction->total_amount) {
+                    throw new InvalidArgumentException('Nominal pembayaran Xendit tidak sesuai dengan total tagihan.');
+                }
+
                 $this->activateTransaction($transaction, $payload);
             } elseif ($remoteStatus === 'EXPIRED' && $transaction->status === SubscriptionTransaction::STATUS_PENDING) {
                 $transaction->update([
@@ -917,19 +959,29 @@ class SubscriptionService
         $now = now();
         $paidAt = $this->parseXenditTimestamp($payload['paid_at'] ?? null, $now);
 
-        if ($transaction->type === 'extra_quota' && $transaction->months === 0) {
-            $periodStart = $subscription->starts_at ?? $now;
-            $periodEnd = ($subscription->ends_at && $subscription->ends_at->isFuture())
-                ? $subscription->ends_at
-                : $now->copy()->addDays(($premiumPlan?->duration_days ?? 30));
+        if ($transaction->type === 'extra_quota' && (int) $transaction->months === 0) {
+            $hasActivePaidPeriod = $subscription->status === CompanySubscription::STATUS_ACTIVE
+                && $subscription->ends_at
+                && $subscription->ends_at->isFuture();
 
-            $subscription->update([
-                'plan_id' => $premiumPlan?->id ?? $subscription->plan_id,
-                'status' => CompanySubscription::STATUS_ACTIVE,
-                'extra_employees' => (int) $subscription->extra_employees + (int) $transaction->extra_employees,
-                'starts_at' => $periodStart,
-                'ends_at' => $periodEnd,
-            ]);
+            if ($hasActivePaidPeriod) {
+                $periodStart = $subscription->starts_at ?? $now;
+                $periodEnd = $subscription->ends_at;
+
+                $subscription->update([
+                    'extra_employees' => (int) $subscription->extra_employees + (int) $transaction->extra_employees,
+                ]);
+            } else {
+                // Stale extra_quota invoices paid after expiry or downgrade must never reactivate or grant free days.
+                $periodStart = $subscription->starts_at ?? $now;
+                $periodEnd = $subscription->ends_at ?? $now;
+
+                if ($subscription->status !== CompanySubscription::STATUS_FREE) {
+                    $subscription->update([
+                        'extra_employees' => (int) $subscription->extra_employees + (int) $transaction->extra_employees,
+                    ]);
+                }
+            }
         } else {
             $durationDays = ($premiumPlan?->duration_days ?? 30) * max(1, (int) $transaction->months);
             $isCurrentlyPaidActive = $subscription->status === CompanySubscription::STATUS_ACTIVE

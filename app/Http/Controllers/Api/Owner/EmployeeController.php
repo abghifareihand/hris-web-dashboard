@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Owner;
 
+use App\Exceptions\SubscriptionQuotaException;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Division;
@@ -328,8 +329,11 @@ class EmployeeController extends Controller
             ], 403);
         }
 
-        $newEmployee = DB::transaction(function () use ($request, $company) {
-            $avatarPath = null;
+        try {
+            $newEmployee = DB::transaction(function () use ($request, $company) {
+                app(\App\Services\SubscriptionService::class)->lockAndAssertResourceQuota($company, 'employees');
+
+                $avatarPath = null;
             if ($request->hasFile('avatar')) {
                 $avatarPath = $request->file('avatar')->store('avatars', 'public');
             }
@@ -409,7 +413,10 @@ class EmployeeController extends Controller
             }
 
             return $employee;
-        });
+            });
+        } catch (SubscriptionQuotaException $e) {
+            return $e->toApiResponse();
+        }
 
         return response()->json([
             'status' => true,
