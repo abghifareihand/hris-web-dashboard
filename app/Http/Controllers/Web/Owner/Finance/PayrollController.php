@@ -1046,8 +1046,9 @@ class PayrollController extends Controller
                 if ($installment) {
                     $installment->update(['status' => 'paid']);
                     $loan = $installment->loan;
-                    if ($loan && $loan->installments()->where('status', 'unpaid')->count() === 0) {
+                    if ($loan && $loan->status !== 'paid' && $loan->installments()->where('status', 'unpaid')->count() === 0) {
                         $loan->update(['status' => 'paid']);
+                        \App\Services\NotificationService::notifyLoanSettled($company, $loan, 1, (int) $installment->amount);
                     }
                 }
             }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Company;
 use App\Models\Employee;
+use App\Models\Loan;
 use App\Models\User;
 use App\Notifications\AppNotification;
 use Illuminate\Support\Facades\Log;
@@ -68,6 +69,93 @@ class NotificationService
         $user = $employee->user;
         if ($user) {
             self::sendToUser($user, $data);
+        }
+    }
+
+    /**
+     * Notify Company Owner (and Employee) when a loan becomes fully settled.
+     */
+    public static function notifyLoanSettled(Company $company, Loan $loan, int $settledCount, int $settledAmount): void
+    {
+        $loan->loadMissing('employee.user');
+        $employee = $loan->employee;
+        $employeeName = $employee?->name ?? 'Karyawan';
+        $totalAmount = (int) round((float) $loan->amount);
+        $totalFormatted = number_format($totalAmount, 0, ',', '.');
+        $settledFormatted = number_format((float) $settledAmount, 0, ',', '.');
+
+        if ($settledAmount >= $totalAmount) {
+            $detailText = $settledCount > 1 ? " ({$settledCount} cicilan)" : '';
+        } else {
+            $detailText = $settledCount > 1
+                ? " (sisa {$settledCount} cicilan Rp {$settledFormatted})"
+                : " (sisa cicilan Rp {$settledFormatted})";
+        }
+
+        self::sendToOwner($company, [
+            'title'       => 'Pelunasan Pinjaman',
+            'message'     => "Pinjaman kasbon {$employeeName} sebesar Rp {$totalFormatted}{$detailText} telah dilunasi.",
+            'type'        => 'loan',
+            'route'       => 'loan_list',
+            'entity_id'   => $loan->id,
+            'entity_type' => 'loan',
+            'params'      => ['id' => $loan->id],
+            'link'        => route('owner.finance.loans.show', $loan->id),
+            'icon'        => 'wallet',
+        ]);
+
+        if ($employee) {
+            self::sendToEmployee($employee, [
+                'title'       => 'Pinjaman Lunas',
+                'message'     => "Pinjaman kasbon Anda sebesar Rp {$totalFormatted} telah dilunasi seluruhnya dan berstatus Lunas.",
+                'type'        => 'loan',
+                'route'       => 'loan_list',
+                'entity_id'   => $loan->id,
+                'entity_type' => 'loan',
+                'params'      => ['id' => $loan->id],
+                'icon'        => 'wallet',
+            ]);
+        }
+    }
+
+    /**
+     * Notify Company Owner (and Employee when initiated by company) on loan cancellation.
+     */
+    public static function notifyLoanCancelled(Company $company, Loan $loan, string $reason = '', bool $cancelledByEmployee = false): void
+    {
+        $loan->loadMissing('employee.user');
+        $employee = $loan->employee;
+        $employeeName = $employee?->name ?? 'Karyawan';
+        $totalFormatted = number_format((float) $loan->amount, 0, ',', '.');
+        $reasonSuffix = $reason !== '' ? " Alasan: {$reason}" : '';
+
+        $ownerMessage = $cancelledByEmployee
+            ? "{$employeeName} membatalkan pengajuan pinjaman sebesar Rp {$totalFormatted}."
+            : "Pinjaman kasbon {$employeeName} sebesar Rp {$totalFormatted} telah dibatalkan.{$reasonSuffix}";
+
+        self::sendToOwner($company, [
+            'title'       => 'Pembatalan Pinjaman',
+            'message'     => $ownerMessage,
+            'type'        => 'loan',
+            'route'       => 'loan_list',
+            'entity_id'   => $loan->id,
+            'entity_type' => 'loan',
+            'params'      => ['id' => $loan->id],
+            'link'        => route('owner.finance.loans.show', $loan->id),
+            'icon'        => 'wallet',
+        ]);
+
+        if (!$cancelledByEmployee && $employee) {
+            self::sendToEmployee($employee, [
+                'title'       => 'Pinjaman Dibatalkan',
+                'message'     => "Pinjaman kasbon Anda sebesar Rp {$totalFormatted} telah dibatalkan oleh pihak perusahaan.{$reasonSuffix}",
+                'type'        => 'loan',
+                'route'       => 'loan_list',
+                'entity_id'   => $loan->id,
+                'entity_type' => 'loan',
+                'params'      => ['id' => $loan->id],
+                'icon'        => 'wallet',
+            ]);
         }
     }
 

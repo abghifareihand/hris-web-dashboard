@@ -355,9 +355,14 @@ class LoanController extends Controller
         $installment->save();
 
         // Update overall loan status
+        $wasPaid = $loan->status === 'paid';
         $unpaidCount = $loan->installments()->where('status', 'unpaid')->count();
         $loan->status = $unpaidCount === 0 ? 'paid' : 'approved';
         $loan->save();
+
+        if (!$wasPaid && $loan->status === 'paid') {
+            \App\Services\NotificationService::notifyLoanSettled($company, $loan, 1, (int) $installment->amount);
+        }
 
         $statusMsg = $installment->status === 'paid' ? 'lunas' : 'belum lunas';
 
@@ -381,7 +386,7 @@ class LoanController extends Controller
         }
 
         $loan = Loan::with([
-            'employee:id,company_id,name,payroll_cycle,branch_id,division_id',
+            'employee:id,company_id,user_id,name,payroll_cycle,branch_id,division_id',
             'installments' => fn ($q) => $q->orderBy('due_date', 'asc'),
         ])->where('company_id', $company->id)->find($id);
 
@@ -434,6 +439,8 @@ class LoanController extends Controller
             $loan->status = 'paid';
             $loan->save();
         });
+
+        \App\Services\NotificationService::notifyLoanSettled($company, $loan, $settledCount, $settledAmount);
 
         return response()->json([
             'status' => true,
@@ -520,17 +527,7 @@ class LoanController extends Controller
             $loan->save();
         });
 
-        if ($loan->employee) {
-            \App\Services\NotificationService::sendToEmployee($loan->employee, [
-                'title' => 'Pinjaman Dibatalkan',
-                'message' => 'Pinjaman kasbon Anda sebesar Rp ' . number_format($loan->amount, 0, ',', '.') . ' telah dibatalkan oleh pihak perusahaan.' . ($reason !== '' ? ' Alasan: ' . $reason : ''),
-                'type' => 'loan',
-                'route' => 'loan_list',
-                'entity_id' => $loan->id,
-                'entity_type' => 'loan',
-                'icon' => 'wallet',
-            ]);
-        }
+        \App\Services\NotificationService::notifyLoanCancelled($company, $loan, $reason);
 
         return response()->json([
             'status' => true,

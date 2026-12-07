@@ -285,6 +285,10 @@ class LoanController extends Controller
             'status' => 'cancelled'
         ]);
 
+        if ($employee->company) {
+            \App\Services\NotificationService::notifyLoanCancelled($employee->company, $loan, '', true);
+        }
+
         return response()->json([
             'status' => true,
             'message' => 'Pengajuan pinjaman berhasil dibatalkan.'

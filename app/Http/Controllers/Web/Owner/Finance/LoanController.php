@@ -336,9 +336,14 @@ class LoanController extends Controller
         $installment->status = $installment->status === 'paid' ? 'unpaid' : 'paid';
         $installment->save();
 
+        $wasPaid = $loan->status === 'paid';
         $unpaidCount = $loan->installments()->where('status', 'unpaid')->count();
         $loan->status = $unpaidCount === 0 ? 'paid' : 'approved';
         $loan->save();
+
+        if (!$wasPaid && $loan->status === 'paid') {
+            \App\Services\NotificationService::notifyLoanSettled($company, $loan, 1, (int) $installment->amount);
+        }
 
         return redirect()->back()->with('success', 'Status cicilan berhasil diperbarui.');
     }
@@ -377,6 +382,8 @@ class LoanController extends Controller
             $loan->status = 'paid';
             $loan->save();
         });
+
+        \App\Services\NotificationService::notifyLoanSettled($company, $loan, $settledCount, $settledAmount);
 
         return redirect()->back()->with('success', "Berhasil melunasi {$settledCount} sisa cicilan (Rp " . number_format($settledAmount, 0, ',', '.') . '). Status pinjaman kini Lunas.');
     }
@@ -418,17 +425,7 @@ class LoanController extends Controller
             $loan->save();
         });
 
-        if ($loan->employee) {
-            \App\Services\NotificationService::sendToEmployee($loan->employee, [
-                'title' => 'Pinjaman Dibatalkan',
-                'message' => 'Pinjaman kasbon Anda sebesar Rp ' . number_format($loan->amount, 0, ',', '.') . ' telah dibatalkan oleh pihak perusahaan.' . ($reason !== '' ? ' Alasan: ' . $reason : ''),
-                'type' => 'loan',
-                'route' => 'loan_list',
-                'entity_id' => $loan->id,
-                'entity_type' => 'loan',
-                'icon' => 'wallet',
-            ]);
-        }
+        \App\Services\NotificationService::notifyLoanCancelled($company, $loan, $reason);
 
         return redirect()->back()->with('success', 'Pinjaman berhasil dibatalkan dan jadwal cicilan telah dibersihkan.');
     }
