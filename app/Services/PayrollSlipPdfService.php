@@ -12,9 +12,8 @@ use Carbon\Carbon;
 class PayrollSlipPdfService
 {
     /**
-     * Build unified payslip PDF:
-     * - Bulk mode ($singleSlip = false): F4 paper (215mm x 330mm), 6-grid (2x3)
-     * - Single mode ($singleSlip = true): Compact single-slip paper (120mm x 100mm)
+     * Build unified payslip PDF on F4 paper (215mm x 325mm) with flexible 2-column layout.
+     * Single-slip mode renders one item cleanly in the top-left slot of the same F4 sheet.
      */
     public function build(Payroll $payroll, Company $company, bool $singleSlip = false)
     {
@@ -71,13 +70,8 @@ class PayrollSlipPdfService
             compact('payroll', 'company', 'bpjsTk', 'bpjsKes', 'remainingLoans', 'attendanceSummaries', 'isSingleSlip')
         );
 
-        if ($singleSlip) {
-            // Compact single-slip size: 120mm x 100mm = 340.16pt x 283.46pt
-            $pdf->setPaper([0, 0, 340.16, 283.46], 'portrait');
-        } else {
-            // Kertas F4 Folio: 215mm x 330mm = 609.45pt x 935.43pt
-            $pdf->setPaper([0, 0, 609.45, 935.43], 'portrait');
-        }
+        // Kertas F4: 215mm x 325mm = 609.45pt x 921.26pt (both bulk & single top-left print)
+        $pdf->setPaper([0, 0, 609.45, 921.26], 'portrait');
 
         return $pdf;
     }

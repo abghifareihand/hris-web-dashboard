@@ -6,8 +6,8 @@
     <title>Slip Gaji Karyawan - {{ $payroll->code }}</title>
     <style>
         @page {
-            size: {{ !empty($isSingleSlip) ? '120mm 100mm' : '215mm 330mm portrait' }};
-            margin: 3mm 3.5mm 3mm 3.5mm;
+            size: 215mm 325mm portrait;
+            margin: 8mm 5mm 8mm 5mm;
         }
 
         * {
@@ -28,7 +28,7 @@
             page-break-after: always;
         }
 
-        /* 6-Grid Layout: 2 columns x 3 rows per F4 sheet */
+        /* Flexible 2-Column Row Block: packs rows dynamically across F4 (215mm x 325mm) without splitting boxes */
         table.grid-table {
             width: 100%;
             border-collapse: collapse;
@@ -36,10 +36,13 @@
             background-color: #ffffff;
             margin: 0;
             padding: 0;
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
 
         table.grid-table tr.grid-row {
             page-break-inside: avoid;
+            break-inside: avoid;
         }
 
         td.slip-cell {
@@ -68,7 +71,6 @@
         table.slip-inner {
             width: 100%;
             border-collapse: collapse;
-            table-layout: fixed;
             background-color: #ffffff;
             margin: 0;
             padding: 0;
@@ -95,6 +97,12 @@
             letter-spacing: 0.2px;
         }
 
+        .slip-subtitle {
+            margin-top: 1px;
+            font-size: 7.8pt;
+            letter-spacing: 0.3px;
+        }
+
         /* Meta Rows: Nama, Div/Jab, Periode, Hari/Tanggal, Telat, Absen Kerja */
         .meta-cell-left {
             padding: 2px 4.5px;
@@ -112,6 +120,7 @@
 
         /* Financial Table Header */
         th.fin-th-left {
+            width: 34.5%;
             padding: 2px 4.5px;
             font-size: 7.4pt;
             font-weight: bold;
@@ -120,6 +129,7 @@
         }
 
         th.fin-th-inc-val {
+            width: 15.5%;
             padding: 2px 4.5px;
             font-size: 7.4pt;
             font-weight: bold;
@@ -129,6 +139,7 @@
         }
 
         th.fin-th-ded-val {
+            width: 15.5%;
             padding: 2px 4.5px;
             font-size: 7.4pt;
             font-weight: bold;
@@ -138,15 +149,14 @@
 
         /* Financial Body Cells */
         td.fin-td-label {
-            padding: 1.5px 4.5px;
+            padding: 1.5px 2px 1.5px 4.5px;
             font-size: 7.2pt;
             text-align: left;
-            white-space: nowrap;
-            overflow: hidden;
+            white-space: normal;
         }
 
         td.fin-td-inc-val {
-            padding: 1.5px 4.5px;
+            padding: 1.5px 4.5px 1.5px 2px;
             font-size: 7.2pt;
             text-align: right;
             white-space: nowrap;
@@ -154,7 +164,7 @@
         }
 
         td.fin-td-ded-val {
-            padding: 1.5px 4.5px;
+            padding: 1.5px 4.5px 1.5px 2px;
             font-size: 7.2pt;
             text-align: right;
             white-space: nowrap;
@@ -162,7 +172,7 @@
 
         /* Total Row */
         td.total-td-label {
-            padding: 2px 4.5px;
+            padding: 2px 2px 2px 4.5px;
             font-size: 7.4pt;
             font-weight: bold;
             text-align: left;
@@ -172,7 +182,7 @@
         }
 
         td.total-td-inc-val {
-            padding: 2px 4.5px;
+            padding: 2px 4.5px 2px 2px;
             font-size: 7.4pt;
             font-weight: bold;
             text-align: right;
@@ -183,7 +193,7 @@
         }
 
         td.total-td-ded-val {
-            padding: 2px 4.5px;
+            padding: 2px 4.5px 2px 2px;
             font-size: 7.4pt;
             font-weight: bold;
             text-align: right;
@@ -236,63 +246,40 @@
 
 <body>
     @php
-        $chunks = $payroll->items->chunk(6);
-        $totalChunks = $chunks->count();
         $dateFormatted = Carbon\Carbon::parse($payroll->end_date)->locale('id')->translatedFormat('l, d/m/Y');
         $periodText = Carbon\Carbon::parse($payroll->start_date)->locale('id')->translatedFormat('d M Y') . ' - ' . Carbon\Carbon::parse($payroll->end_date)->locale('id')->translatedFormat('d M Y');
         $companyName = strtoupper($company->name_company ?? ($company->name ?? 'CV MEDIA NUGROHO MANDIRI'));
+        $rows = $payroll->items->values()->chunk(2);
     @endphp
 
-    @if (!empty($isSingleSlip))
-        @foreach ($payroll->items as $item)
-            @include('pdf.partials.payroll-slip-card', [
-                'item' => $item,
-                'payroll' => $payroll,
-                'companyName' => $companyName,
-                'dateFormatted' => $dateFormatted,
-                'periodText' => $periodText,
-                'remainingLoans' => $remainingLoans,
-                'attendanceSummaries' => $attendanceSummaries,
-            ])
-        @endforeach
-    @else
-        @foreach ($chunks as $chunkIndex => $chunk)
-            @php
-                $items = $chunk->values();
-                $rowsNeeded = (int) ceil($items->count() / 2);
-            @endphp
+    @foreach ($rows as $rowItems)
+        @php
+            $pair = $rowItems->values();
+        @endphp
 
-            <table class="grid-table">
-                @for ($row = 0; $row < $rowsNeeded; $row++)
-                    <tr class="grid-row">
-                        @for ($col = 0; $col < 2; $col++)
-                            @php
-                                $index = ($row * 2) + $col;
-                                $item = $items->get($index);
-                            @endphp
-                            <td class="slip-cell {{ $col === 0 ? 'slip-cell-left' : 'slip-cell-right' }}">
-                                @if ($item)
-                                    @include('pdf.partials.payroll-slip-card', [
-                                        'item' => $item,
-                                        'payroll' => $payroll,
-                                        'companyName' => $companyName,
-                                        'dateFormatted' => $dateFormatted,
-                                        'periodText' => $periodText,
-                                        'remainingLoans' => $remainingLoans,
-                                        'attendanceSummaries' => $attendanceSummaries,
-                                    ])
-                                @endif
-                            </td>
-                        @endfor
-                    </tr>
+        <table class="grid-table">
+            <tr class="grid-row">
+                @for ($col = 0; $col < 2; $col++)
+                    @php
+                        $item = $pair->get($col);
+                    @endphp
+                    <td class="slip-cell {{ $col === 0 ? 'slip-cell-left' : 'slip-cell-right' }}">
+                        @if ($item)
+                            @include('pdf.partials.payroll-slip-card', [
+                                'item' => $item,
+                                'payroll' => $payroll,
+                                'companyName' => $companyName,
+                                'dateFormatted' => $dateFormatted,
+                                'periodText' => $periodText,
+                                'remainingLoans' => $remainingLoans,
+                                'attendanceSummaries' => $attendanceSummaries,
+                            ])
+                        @endif
+                    </td>
                 @endfor
-            </table>
-
-            @if ($chunkIndex < $totalChunks - 1)
-                <div class="page-break"></div>
-            @endif
-        @endforeach
-    @endif
+            </tr>
+        </table>
+    @endforeach
 </body>
 
 </html>

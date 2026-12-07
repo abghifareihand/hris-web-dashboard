@@ -79,16 +79,17 @@
 <div class="slip-box">
     <table class="slip-inner">
         <colgroup>
-            <col style="width: 32%;">
-            <col style="width: 18%;">
-            <col style="width: 32%;">
-            <col style="width: 18%;">
+            <col style="width: 34.5%;">
+            <col style="width: 15.5%;">
+            <col style="width: 34.5%;">
+            <col style="width: 15.5%;">
         </colgroup>
 
         <!-- Header Title -->
         <tr>
             <td colspan="4" class="slip-title-cell">
-                {{ $companyName }} / SLIP GAJI KARYAWAN
+                <div>{{ $companyName }}</div>
+                <div class="slip-subtitle">SLIP GAJI KARYAWAN</div>
             </td>
         </tr>
 
