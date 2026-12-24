@@ -256,6 +256,7 @@ Route::middleware('auth')->group(function () {
 
                 Route::middleware('permission:payrolls')->group(function () {
                     Route::get('/check-employees', [PayrollController::class, 'checkEmployees'])->name('check');
+                    Route::get('/open-attendances', [PayrollController::class, 'checkOpenAttendances'])->name('open-attendances');
                     Route::get('/master', [PayrollController::class, 'master'])->name('master.index');
                     Route::get('/', [PayrollController::class, 'index'])->name('index');
                     Route::get('/export-excel', [PayrollController::class, 'exportExcel'])->name('export-excel');

@@ -212,8 +212,8 @@ class EmployeeController extends Controller
                 // Penalties
                 'late_penalty_type' => $request->input('late_penalty_type', 'prorate'),
                 'late_penalty_nominal' => $request->input('late_penalty_nominal') ?: 0,
-                'alpha_penalty_type' => $request->input('alpha_penalty_type', 'prorate'),
-                'alpha_penalty_nominal' => $request->input('alpha_penalty_nominal') ?: 0,
+                'alpha_penalty_type' => $request->input('payroll_cycle', 'monthly') === 'daily' ? 'prorate' : $request->input('alpha_penalty_type', 'prorate'),
+                'alpha_penalty_nominal' => $request->input('payroll_cycle', 'monthly') === 'daily' ? 0 : ($request->input('alpha_penalty_nominal') ?: 0),
 
                 // Tax & BPJS
                 'npwp' => $request->input('npwp_number'),
@@ -408,8 +408,8 @@ class EmployeeController extends Controller
                 // Penalties
                 'late_penalty_type' => $request->input('late_penalty_type', 'prorate'),
                 'late_penalty_nominal' => $request->input('late_penalty_nominal') ?: 0,
-                'alpha_penalty_type' => $request->input('alpha_penalty_type', 'prorate'),
-                'alpha_penalty_nominal' => $request->input('alpha_penalty_nominal') ?: 0,
+                'alpha_penalty_type' => $request->input('payroll_cycle', 'monthly') === 'daily' ? 'prorate' : $request->input('alpha_penalty_type', 'prorate'),
+                'alpha_penalty_nominal' => $request->input('payroll_cycle', 'monthly') === 'daily' ? 0 : ($request->input('alpha_penalty_nominal') ?: 0),
 
                 // Tax & BPJS
                 'npwp' => $request->input('npwp_number'),

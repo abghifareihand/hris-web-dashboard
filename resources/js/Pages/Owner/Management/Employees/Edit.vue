@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { Head, Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import Button from "@/Components/UI/Button.vue";
@@ -106,8 +106,8 @@ const form = useForm({
     // 9. Ketentuan Potongan Absensi
     late_penalty_type: props.employee.late_penalty_type || "prorate",
     late_penalty_nominal: Number(props.employee.late_penalty_nominal) || 0,
-    alpha_penalty_type: props.employee.alpha_penalty_type || "prorate",
-    alpha_penalty_nominal: Number(props.employee.alpha_penalty_nominal) || 0,
+    alpha_penalty_type: props.employee.payroll_cycle === "daily" ? "prorate" : (props.employee.alpha_penalty_type || "prorate"),
+    alpha_penalty_nominal: props.employee.payroll_cycle === "daily" ? 0 : (Number(props.employee.alpha_penalty_nominal) || 0),
 });
 
 const formatRupiah = (val) => new Intl.NumberFormat("id-ID").format(Math.round(val || 0));
@@ -153,6 +153,16 @@ const alphaProratePerDay = computed(() => {
 const alphaFlatRate = computed(() => {
     return Number(form.alpha_penalty_nominal || 0);
 });
+
+watch(
+    () => form.payroll_cycle,
+    (newCycle) => {
+        if (newCycle === "daily") {
+            form.alpha_penalty_type = "prorate";
+            form.alpha_penalty_nominal = 0;
+        }
+    }
+);
 
 const submit = () => {
     form.put(route("owner.management.employees.update", props.employee.id));
@@ -558,6 +568,12 @@ const submit = () => {
                             placeholder="0"
                         />
                     </div>
+                    <p
+                        v-if="form.payroll_cycle === 'weekly' || form.payroll_cycle === 'daily'"
+                        class="mt-3 text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/70 rounded-lg px-3 py-2"
+                    >
+                        Siklus <strong>{{ form.payroll_cycle === 'weekly' ? 'Mingguan' : 'Harian' }}</strong> umumnya diset <strong>Tidak Kena Pajak</strong> (perhitungan PPh 21 standar mengikuti gaji bulanan).
+                    </p>
                 </div>
             </div>
 
@@ -569,13 +585,19 @@ const submit = () => {
                     </h2>
                 </div>
 
-                <div class="p-6">
+                <div class="p-6 space-y-3">
                     <Input
                         label="Nomor BPJS Kesehatan"
                         v-model="form.bpjs_kesehatan_number"
                         placeholder="Nomor kartu BPJS Kesehatan"
                         :error="form.errors.bpjs_kesehatan_number"
                     />
+                    <p
+                        v-if="form.payroll_cycle === 'weekly' || form.payroll_cycle === 'daily'"
+                        class="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/70 rounded-lg px-3 py-2"
+                    >
+                        Potongan BPJS menggunakan tarif bulanan per periode payroll. Kosongkan nomor BPJS jika karyawan <strong>{{ form.payroll_cycle === 'weekly' ? 'Mingguan' : 'Harian' }}</strong> tidak ikut iuran BPJS.
+                    </p>
                 </div>
             </div>
 
@@ -587,13 +609,19 @@ const submit = () => {
                     </h2>
                 </div>
 
-                <div class="p-6">
+                <div class="p-6 space-y-3">
                     <Input
                         label="Nomor BPJS Ketenagakerjaan"
                         v-model="form.bpjs_ketenagakerjaan_number"
                         placeholder="Nomor kartu BPJS Ketenagakerjaan"
                         :error="form.errors.bpjs_ketenagakerjaan_number"
                     />
+                    <p
+                        v-if="form.payroll_cycle === 'weekly' || form.payroll_cycle === 'daily'"
+                        class="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/70 rounded-lg px-3 py-2"
+                    >
+                        Potongan BPJS TK menggunakan tarif bulanan per periode payroll. Kosongkan nomor BPJS TK jika karyawan <strong>{{ form.payroll_cycle === 'weekly' ? 'Mingguan' : 'Harian' }}</strong> tidak didaftarkan.
+                    </p>
                 </div>
             </div>
 
@@ -670,7 +698,7 @@ const submit = () => {
                         Ketentuan Potongan Absensi
                     </h2>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Atur skema pemotongan upah saat karyawan mengalami keterlambatan atau mangkir kerja
+                        Atur skema denda telat masuk / pulang cepat serta potongan alpha masing-masing karyawan.
                     </p>
                 </div>
 
@@ -681,47 +709,47 @@ const submit = () => {
                         <!-- Card: Denda Keterlambatan -->
                         <div class="p-4 bg-slate-50/60 rounded-2xl border border-slate-200/80 space-y-4">
                             <!-- Header Denda Keterlambatan -->
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                                    <!-- Sleek Timer / Stopwatch Icon -->
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <circle cx="12" cy="13" r="8" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4l2.5 2.5M10 2h4M12 2v3" />
-                                    </svg>
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                                        <!-- Sleek Timer / Stopwatch Icon -->
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <circle cx="12" cy="13" r="8" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4l2.5 2.5M10 2h4M12 2v3" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h3 class="text-xs font-bold text-slate-900">
+                                                Denda Keterlambatan
+                                            </h3>
+                                            <span
+                                                class="text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center"
+                                                :class="payrollSetting?.is_late_penalty_active === false
+                                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'"
+                                            >
+                                                {{ payrollSetting?.is_late_penalty_active === false
+                                                    ? 'Denda Nonaktif'
+                                                    : (payrollSetting?.late_penalty_target === 'daily_allowance'
+                                                        ? 'Potong Tunjangan Harian'
+                                                        : 'Potong Total Slip Gaji') }}
+                                            </span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">
+                                            Dikenakan jika karyawan melakukan keterlambatan masuk kerja atau pulang cepat.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 class="text-xs font-bold text-slate-900">
-                                        Denda Keterlambatan
-                                    </h3>
-                                    <p class="text-[11px] text-slate-500">
-                                        Dikenakan jika karyawan melakukan keterlambatan masuk kerja atau pulang cepat.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <!-- Info jika kebijakan perusahaan menonaktifkan denda atau memakai Tunjangan Harian -->
-                            <div
-                                v-if="payrollSetting?.is_late_penalty_active === false || payrollSetting?.late_penalty_target === 'daily_allowance'"
-                                class="p-3 bg-sky-50/80 border border-sky-200/80 rounded-xl flex items-start justify-between gap-3"
-                            >
-                                <p class="text-xs text-sky-900 leading-relaxed">
-                                    <span class="font-bold">Info Kebijakan Perusahaan:</span>
-                                    <template v-if="payrollSetting?.is_late_penalty_active === false">
-                                        Denda keterlambatan saat ini sedang <strong>Dinonaktifkan</strong> di Pengaturan Penggajian.
-                                    </template>
-                                    <template v-else>
-                                        Kebijakan penggajian saat ini menggunakan acuan <strong>Potong Tunjangan Harian</strong>, sehingga pengaturan Flat/Prorate di bawah ini tidak dipakai sampai diubah ke <strong>Potong Total Slip Gaji</strong>.
-                                    </template>
-                                </p>
                                 <Link
                                     :href="route('owner.finance.payrolls.settings.index')"
-                                    class="text-[11px] font-bold text-sky-700 hover:text-sky-900 underline shrink-0 whitespace-nowrap"
+                                    class="text-[11px] font-semibold text-primary-600 hover:text-primary-700 underline shrink-0 whitespace-nowrap"
                                 >
-                                    Pengaturan &rarr;
+                                    Ubah Mode di Pengaturan &rarr;
                                 </Link>
                             </div>
 
-                            <!-- Pilihan Tipe: Hitung per Jam vs By Nominal -->
+                            <!-- Pilihan Tipe: Hitung per Jam vs Hitung Nominal -->
                             <div class="space-y-2.5">
                                 <!-- Option 1: Hitung per Jam (Proporsional) -->
                                 <div
@@ -760,7 +788,7 @@ const submit = () => {
                                     </div>
                                 </div>
 
-                                <!-- Option 2: By Nominal (Flat) -->
+                                <!-- Option 2: Hitung Nominal (Flat) -->
                                 <div
                                     @click="form.late_penalty_type = 'flat'"
                                     :class="[
@@ -773,7 +801,7 @@ const submit = () => {
                                     <div class="flex items-start justify-between gap-3">
                                         <div>
                                             <h4 class="text-xs font-bold text-slate-900">
-                                                By Nominal (Flat)
+                                                Hitung Nominal (Flat)
                                             </h4>
                                             <p class="text-[11px] text-slate-500 mt-0.5">
                                                 Denda dikenakan dengan jumlah tetap sekali terkena keterlambatan.
@@ -844,123 +872,149 @@ const submit = () => {
                                     </svg>
                                 </div>
                                 <div>
-                                    <h3 class="text-xs font-bold text-slate-900">
-                                        Denda Alpha (Tidak Masuk / Bolos)
-                                    </h3>
-                                    <p class="text-[11px] text-slate-500">
-                                        Dikenakan jika karyawan tidak masuk kerja tanpa keterangan.
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h3 class="text-xs font-bold text-slate-900">
+                                            Denda Alpha (Tidak Masuk / Bolos)
+                                        </h3>
+                                        <span
+                                            class="text-[10px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center"
+                                            :class="form.payroll_cycle === 'daily'
+                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                : 'bg-rose-50 text-rose-700 border-rose-200'"
+                                        >
+                                            {{ form.payroll_cycle === 'daily' ? 'Tidak Kena Denda' : 'Potong Slip Gaji' }}
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">
+                                        {{ form.payroll_cycle === 'daily'
+                                            ? 'Untuk karyawan harian, upah hanya dibayar saat masuk kerja.'
+                                            : 'Dikenakan jika karyawan tidak masuk kerja tanpa keterangan (terpisah dari mode denda keterlambatan).' }}
                                     </p>
                                 </div>
                             </div>
 
-                            <!-- Pilihan Tipe Alpha -->
-                            <div class="space-y-2.5">
-                                <div
-                                    @click="form.alpha_penalty_type = 'prorate'"
-                                    :class="[
-                                        'p-3.5 rounded-xl border transition-all cursor-pointer select-none',
-                                        form.alpha_penalty_type === 'prorate'
-                                            ? 'border-emerald-500 bg-emerald-50/20 shadow-2xs'
-                                            : 'border-slate-200 hover:border-slate-300 bg-white',
-                                    ]"
-                                >
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div>
-                                            <h4 class="text-xs font-bold text-slate-900">
-                                                Hitung Prorate dari Gaji Pokok
-                                            </h4>
-                                            <p class="text-[11px] text-slate-500 mt-0.5">
-                                                Denda dihitung berdasarkan gaji pokok dibagi jumlah hari kerja.
-                                            </p>
-                                            <p class="text-[11px] text-slate-400 mt-1">
-                                                <template v-if="form.payroll_cycle === 'weekly'">
-                                                    Contoh (Mingguan): gaji pokok Rp {{ formatRupiah(alphaWorkingDays * 100000) }} / {{ alphaWorkingDays }} hari = Rp 100.000 per 1 hari alpha.
-                                                </template>
-                                                <template v-else-if="form.payroll_cycle === 'daily'">
-                                                    Untuk karyawan harian (No Work No Pay), hari tidak masuk otomatis tidak dibayar.
-                                                </template>
-                                                <template v-else>
-                                                    Contoh (Bulanan): gaji pokok Rp {{ formatRupiah(alphaWorkingDays * 100000) }} / {{ alphaWorkingDays }} hari = Rp 100.000 per 1 hari alpha.
-                                                </template>
-                                            </p>
+                            <!-- Karyawan Harian: Dibayar Sesuai Kehadiran -->
+                            <div v-if="form.payroll_cycle === 'daily'" class="p-3.5 rounded-xl border border-emerald-500 bg-emerald-50/20 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="text-xs font-bold text-slate-900">
+                                        Tidak Masuk, Tidak Dibayar
+                                    </h4>
+                                    <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                                        Otomatis Aktif
+                                    </span>
+                                </div>
+                                <p class="text-[11px] text-slate-600 leading-relaxed">
+                                    Upah karyawan harian dihitung dari hari masuk saja. Jika tidak masuk kerja, hari itu otomatis tidak dibayar tanpa denda tambahan.
+                                </p>
+                            </div>
+
+                            <!-- Karyawan Bulanan / Mingguan: Pilihan Tipe Alpha -->
+                            <template v-else>
+                                <div class="space-y-2.5">
+                                    <div
+                                        @click="form.alpha_penalty_type = 'prorate'"
+                                        :class="[
+                                            'p-3.5 rounded-xl border transition-all cursor-pointer select-none',
+                                            form.alpha_penalty_type === 'prorate'
+                                                ? 'border-emerald-500 bg-emerald-50/20 shadow-2xs'
+                                                : 'border-slate-200 hover:border-slate-300 bg-white',
+                                        ]"
+                                    >
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div>
+                                                <h4 class="text-xs font-bold text-slate-900">
+                                                    Hitung Prorate dari Gaji Pokok
+                                                </h4>
+                                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                                    Denda dihitung berdasarkan gaji pokok dibagi jumlah hari kerja.
+                                                </p>
+                                                <p class="text-[11px] text-slate-400 mt-1">
+                                                    <template v-if="form.payroll_cycle === 'weekly'">
+                                                        Contoh (Mingguan): gaji pokok Rp {{ formatRupiah(alphaWorkingDays * 100000) }} / {{ alphaWorkingDays }} hari = Rp 100.000 per 1 hari alpha.
+                                                    </template>
+                                                    <template v-else>
+                                                        Contoh (Bulanan): gaji pokok Rp {{ formatRupiah(alphaWorkingDays * 100000) }} / {{ alphaWorkingDays }} hari = Rp 100.000 per 1 hari alpha.
+                                                    </template>
+                                                </p>
+                                            </div>
+                                            <div
+                                                :class="[
+                                                    'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-all',
+                                                    form.alpha_penalty_type === 'prorate'
+                                                        ? 'border-emerald-500 bg-emerald-500 text-white'
+                                                        : 'border-slate-300 bg-white',
+                                                ]"
+                                            >
+                                                <svg v-if="form.alpha_penalty_type === 'prorate'" class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 12 12">
+                                                    <path d="M3.707 5.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L5 6.586 3.707 5.293z" />
+                                                </svg>
+                                            </div>
                                         </div>
-                                        <div
-                                            :class="[
-                                                'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-all',
-                                                form.alpha_penalty_type === 'prorate'
-                                                    ? 'border-emerald-500 bg-emerald-500 text-white'
-                                                    : 'border-slate-300 bg-white',
-                                            ]"
-                                        >
-                                            <svg v-if="form.alpha_penalty_type === 'prorate'" class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 12 12">
-                                                <path d="M3.707 5.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L5 6.586 3.707 5.293z" />
-                                            </svg>
+                                    </div>
+
+                                    <div
+                                        @click="form.alpha_penalty_type = 'flat'"
+                                        :class="[
+                                            'p-3.5 rounded-xl border transition-all cursor-pointer select-none',
+                                            form.alpha_penalty_type === 'flat'
+                                                ? 'border-emerald-500 bg-emerald-50/20 shadow-2xs'
+                                                : 'border-slate-200 hover:border-slate-300 bg-white',
+                                        ]"
+                                    >
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div>
+                                                <h4 class="text-xs font-bold text-slate-900">
+                                                    Hitung Nominal (Flat)
+                                                </h4>
+                                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                                    Denda dikenakan dengan jumlah tetap setiap 1 hari alpha.
+                                                </p>
+                                                <p class="text-[11px] text-slate-400 mt-1">
+                                                    Contoh: 1 hari alpha = denda sama.
+                                                </p>
+                                            </div>
+                                            <div
+                                                :class="[
+                                                    'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-all',
+                                                    form.alpha_penalty_type === 'flat'
+                                                        ? 'border-emerald-500 bg-emerald-500 text-white'
+                                                        : 'border-slate-300 bg-white',
+                                                ]"
+                                            >
+                                                <svg v-if="form.alpha_penalty_type === 'flat'" class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 12 12">
+                                                    <path d="M3.707 5.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L5 6.586 3.707 5.293z" />
+                                                </svg>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div
-                                    @click="form.alpha_penalty_type = 'flat'"
-                                    :class="[
-                                        'p-3.5 rounded-xl border transition-all cursor-pointer select-none',
-                                        form.alpha_penalty_type === 'flat'
-                                            ? 'border-emerald-500 bg-emerald-50/20 shadow-2xs'
-                                            : 'border-slate-200 hover:border-slate-300 bg-white',
-                                    ]"
-                                >
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div>
-                                            <h4 class="text-xs font-bold text-slate-900">
-                                                By Nominal (Flat)
-                                            </h4>
-                                            <p class="text-[11px] text-slate-500 mt-0.5">
-                                                Denda dikenakan dengan jumlah tetap setiap 1 hari alpha.
-                                            </p>
-                                            <p class="text-[11px] text-slate-400 mt-1">
-                                                Contoh: 1 hari alpha = denda sama.
-                                            </p>
-                                        </div>
-                                        <div
-                                            :class="[
-                                                'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-all',
-                                                form.alpha_penalty_type === 'flat'
-                                                    ? 'border-emerald-500 bg-emerald-500 text-white'
-                                                    : 'border-slate-300 bg-white',
-                                            ]"
-                                        >
-                                            <svg v-if="form.alpha_penalty_type === 'flat'" class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 12 12">
-                                                <path d="M3.707 5.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L5 6.586 3.707 5.293z" />
-                                            </svg>
-                                        </div>
-                                    </div>
+                                <!-- Input Nominal Denda Alpha (jika flat) -->
+                                <div v-if="form.alpha_penalty_type === 'flat'" class="space-y-1.5">
+                                    <Input
+                                        label="Nominal Denda Alpha (per hari)"
+                                        v-model="form.alpha_penalty_nominal"
+                                        currency
+                                        placeholder="0"
+                                    />
+                                    <p class="text-xs text-slate-500">
+                                        Denda yang dikenakan setiap 1 hari alpha.
+                                    </p>
                                 </div>
-                            </div>
 
-                            <!-- Input Nominal Denda Alpha (jika flat) -->
-                            <div v-if="form.alpha_penalty_type === 'flat'" class="space-y-1.5">
-                                <Input
-                                    label="Nominal Denda Alpha (per hari)"
-                                    v-model="form.alpha_penalty_nominal"
-                                    currency
-                                    placeholder="0"
-                                />
-                                <p class="text-xs text-slate-500">
-                                    Denda yang dikenakan setiap 1 hari alpha.
-                                </p>
-                            </div>
-
-                            <!-- Catatan Kuning / Amber Note Denda Alpha -->
-                            <div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl">
-                                <p class="text-xs text-amber-800 leading-relaxed">
-                                    <span class="font-bold">Catatan:</span>
-                                    <template v-if="form.alpha_penalty_type === 'prorate'">
-                                        Denda alpha dihitung prorata dari gaji pokok sesuai jumlah hari kerja yang berlaku.
-                                    </template>
-                                    <template v-else>
-                                        Denda alpha dikenakan dengan nominal tetap untuk setiap 1 hari karyawan tidak masuk kerja tanpa keterangan.
-                                    </template>
-                                </p>
-                            </div>
+                                <!-- Catatan Kuning / Amber Note Denda Alpha -->
+                                <div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl">
+                                    <p class="text-xs text-amber-800 leading-relaxed">
+                                        <span class="font-bold">Catatan:</span>
+                                        <template v-if="form.alpha_penalty_type === 'prorate'">
+                                            Denda alpha dihitung prorata dari gaji pokok sesuai jumlah hari kerja yang berlaku.
+                                        </template>
+                                        <template v-else>
+                                            Denda alpha dikenakan dengan nominal tetap untuk setiap 1 hari karyawan tidak masuk kerja tanpa keterangan.
+                                        </template>
+                                    </p>
+                                </div>
+                            </template>
                         </div>
                     </div>
 
@@ -1020,7 +1074,7 @@ const submit = () => {
                                 </ul>
                             </div>
 
-                            <!-- Box 2: By Nominal (Flat) -->
+                            <!-- Box 2: Hitung Nominal (Flat) -->
                             <div
                                 :class="[
                                     'p-3.5 rounded-xl space-y-2 border transition-all',
@@ -1031,7 +1085,7 @@ const submit = () => {
                             >
                                 <div class="flex items-center justify-between">
                                     <h5 class="text-xs font-bold text-slate-900">
-                                        2. By Nominal (Flat)
+                                        2. Hitung Nominal (Flat)
                                     </h5>
                                     <span v-if="form.late_penalty_type === 'flat'" class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
                                         Aktif
@@ -1068,59 +1122,81 @@ const submit = () => {
                                 </div>
                             </div>
 
-                            <!-- Box 1 Alpha: Prorate Gaji -->
-                            <div
-                                :class="[
-                                    'p-3.5 rounded-xl space-y-2 border transition-all',
-                                    form.alpha_penalty_type === 'prorate'
-                                        ? 'bg-white border-emerald-400 shadow-2xs'
-                                        : 'bg-white/70 border-slate-200/80 opacity-70',
-                                ]"
-                            >
+                            <!-- Simulasi Harian -->
+                            <div v-if="form.payroll_cycle === 'daily'" class="p-3.5 rounded-xl space-y-2 border bg-white border-emerald-400 shadow-2xs">
                                 <div class="flex items-center justify-between">
                                     <h5 class="text-xs font-bold text-slate-900">
-                                        1. Prorate dari Gaji Pokok
+                                        Sistem Upah Harian
                                     </h5>
-                                    <span v-if="form.alpha_penalty_type === 'prorate'" class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                    <span class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
                                         Aktif
                                     </span>
                                 </div>
                                 <p class="text-xs text-slate-600">
-                                    Gaji pokok = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaProrateSalary) }}</span> ({{ alphaWorkingDays }} hari kerja):
+                                    Upah per hari hadir = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaProrateSalary) }}</span>:
                                 </p>
                                 <ul class="text-xs text-slate-600 space-y-1 pl-3.5 list-disc marker:text-slate-400">
-                                    <li>Potongan/hari = Rp {{ formatRupiah(alphaProratePerDay) }}</li>
-                                    <li>1 hari alpha = Rp {{ formatRupiah(alphaProratePerDay) }}</li>
-                                    <li>2 hari alpha = Rp {{ formatRupiah(alphaProratePerDay * 2) }}</li>
+                                    <li>Tidak masuk 1 hari = tidak dibayar (tanpa denda)</li>
+                                    <li>Upah hari masuk lainnya tetap aman</li>
                                 </ul>
                             </div>
 
-                            <!-- Box 2 Alpha: Flat -->
-                            <div
-                                :class="[
-                                    'p-3.5 rounded-xl space-y-2 border transition-all',
-                                    form.alpha_penalty_type === 'flat'
-                                        ? 'bg-white border-emerald-400 shadow-2xs'
-                                        : 'bg-white/70 border-slate-200/80 opacity-70',
-                                ]"
-                            >
-                                <div class="flex items-center justify-between">
-                                    <h5 class="text-xs font-bold text-slate-900">
-                                        2. By Nominal (Flat)
-                                    </h5>
-                                    <span v-if="form.alpha_penalty_type === 'flat'" class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                        Aktif
-                                    </span>
+                            <!-- Simulasi Bulanan / Mingguan -->
+                            <template v-else>
+                                <!-- Box 1 Alpha: Prorate Gaji -->
+                                <div
+                                    :class="[
+                                        'p-3.5 rounded-xl space-y-2 border transition-all',
+                                        form.alpha_penalty_type === 'prorate'
+                                            ? 'bg-white border-emerald-400 shadow-2xs'
+                                            : 'bg-white/70 border-slate-200/80 opacity-70',
+                                    ]"
+                                >
+                                    <div class="flex items-center justify-between">
+                                        <h5 class="text-xs font-bold text-slate-900">
+                                            1. Prorate dari Gaji Pokok
+                                        </h5>
+                                        <span v-if="form.alpha_penalty_type === 'prorate'" class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                            Aktif
+                                        </span>
+                                    </div>
+                                    <p class="text-xs text-slate-600">
+                                        Gaji pokok = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaProrateSalary) }}</span> ({{ alphaWorkingDays }} hari kerja):
+                                    </p>
+                                    <ul class="text-xs text-slate-600 space-y-1 pl-3.5 list-disc marker:text-slate-400">
+                                        <li>Potongan/hari = Rp {{ formatRupiah(alphaProratePerDay) }}</li>
+                                        <li>1 hari alpha = Rp {{ formatRupiah(alphaProratePerDay) }}</li>
+                                        <li>2 hari alpha = Rp {{ formatRupiah(alphaProratePerDay * 2) }}</li>
+                                    </ul>
                                 </div>
-                                <p class="text-xs text-slate-600">
-                                    Denda flat = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaFlatRate) }}</span>:
-                                </p>
-                                <ul class="text-xs text-slate-600 space-y-1 pl-3.5 list-disc marker:text-slate-400">
-                                    <li>1 hari alpha = Rp {{ formatRupiah(alphaFlatRate) }}</li>
-                                    <li>2 hari alpha = Rp {{ formatRupiah(alphaFlatRate) }}</li>
-                                    <li>3 hari alpha = Rp {{ formatRupiah(alphaFlatRate) }}</li>
-                                </ul>
-                            </div>
+
+                                <!-- Box 2 Alpha: Flat -->
+                                <div
+                                    :class="[
+                                        'p-3.5 rounded-xl space-y-2 border transition-all',
+                                        form.alpha_penalty_type === 'flat'
+                                            ? 'bg-white border-emerald-400 shadow-2xs'
+                                            : 'bg-white/70 border-slate-200/80 opacity-70',
+                                    ]"
+                                >
+                                    <div class="flex items-center justify-between">
+                                        <h5 class="text-xs font-bold text-slate-900">
+                                            2. Hitung Nominal (Flat)
+                                        </h5>
+                                        <span v-if="form.alpha_penalty_type === 'flat'" class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                            Aktif
+                                        </span>
+                                    </div>
+                                    <p class="text-xs text-slate-600">
+                                        Denda flat = <span class="font-semibold text-slate-900">Rp {{ formatRupiah(alphaFlatRate) }}</span>:
+                                    </p>
+                                    <ul class="text-xs text-slate-600 space-y-1 pl-3.5 list-disc marker:text-slate-400">
+                                        <li>1 hari alpha = Rp {{ formatRupiah(alphaFlatRate) }}</li>
+                                        <li>2 hari alpha = Rp {{ formatRupiah(alphaFlatRate) }}</li>
+                                        <li>3 hari alpha = Rp {{ formatRupiah(alphaFlatRate) }}</li>
+                                    </ul>
+                                </div>
+                            </template>
                         </div>
                     </div>
                 </div>

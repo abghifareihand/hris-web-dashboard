@@ -50,13 +50,13 @@ const lateTargetOptions = [
         value: 'salary_deduction',
         title: 'Potong Total Slip Gaji (Mengikuti Tarif Karyawan)',
         badge: 'Standar Data Karyawan',
-        desc: 'Keterlambatan dihitung By Nominal (Flat) atau Prorate per menit sesuai ketentuan di masing-masing Data Karyawan, lalu dicatat sebagai Potongan Telat di slip gaji.',
+        desc: 'Telat masuk maupun pulang lebih cepat dihitung menggunakan Nominal Flat atau Proporsional per jam di Data Karyawan, lalu memotong total slip gaji (maks. hak upah hari tsb).',
     },
     {
         value: 'daily_allowance',
         title: 'Potong Tunjangan Harian (Uang Makan / Transport)',
         badge: 'Alternatif',
-        desc: 'Nominal Potongan Telat dihitung sebesar Tunjangan Harian pada hari karyawan terlambat (mengabaikan tarif Flat/Prorate di Data Karyawan).',
+        desc: 'Telat masuk maupun pulang lebih cepat tetap dihitung menggunakan Nominal Flat atau Proporsional per jam di Data Karyawan, tetapi pemotongannya dibatasi maksimal sebesar Tunjangan Harian pada hari pelanggaran (gaji pokok tetap aman).',
     },
 ];
 
@@ -227,7 +227,7 @@ const submit = () => {
                         <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <span>Ketentuan Penggajian Sesuai Kehadiran (No Work No Pay)</span>
+                        <span>Ketentuan Penggajian Sesuai Kehadiran</span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-600">
@@ -247,12 +247,12 @@ const submit = () => {
                 </div>
             </div>
 
-            <!-- 3. Kebijakan Denda Keterlambatan Absensi -->
+            <!-- 3. Kebijakan Denda Keterlambatan (Denda Telat Masuk / Denda Pulang Cepat) -->
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <div class="flex items-center gap-2.5">
-                            <h2 class="text-base font-bold text-slate-900">Kebijakan Denda Keterlambatan Absensi</h2>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <h2 class="text-base font-bold text-slate-900">Kebijakan Denda Keterlambatan (Denda Telat Masuk / Denda Pulang Cepat)</h2>
                             <span
                                 class="text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
                                 :class="form.is_late_penalty_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' : 'bg-slate-100 text-slate-600 border border-slate-200'"
@@ -262,7 +262,7 @@ const submit = () => {
                             </span>
                         </div>
                         <p class="text-xs text-slate-500 mt-1">
-                            Atur kebijakan sanksi keterlambatan presensi. Anda dapat menonaktifkan denda atau mengalihkan potongan ke tunjangan kehadiran harian.
+                            Atur kebijakan sanksi presensi yang berlaku bagi karyawan yang <strong>telat masuk</strong> maupun <strong>pulang lebih cepat</strong> dari jadwal shift (bukan salah satu saja). Anda dapat menonaktifkan denda atau mengalihkan potongan ke tunjangan kehadiran harian.
                         </p>
                     </div>
 
@@ -299,9 +299,9 @@ const submit = () => {
                         </svg>
                     </div>
                     <div>
-                        <div class="text-xs font-bold text-amber-900">Pemotongan Denda Keterlambatan Sedang Dinonaktifkan</div>
+                        <div class="text-xs font-bold text-amber-900">Pemotongan Denda Telat Masuk / Pulang Cepat Sedang Dinonaktifkan</div>
                         <p class="text-xs text-amber-700 leading-relaxed mt-0.5">
-                            Karyawan yang terlambat hadir tidak akan dikenakan denda atau pemotongan uang apa pun. Tunjangan harian dan gaji pokok tetap dicairkan 100%. Data menit keterlambatan tetap tercatat untuk evaluasi kedisiplinan.
+                            Karyawan yang telat masuk maupun pulang lebih cepat tidak akan dikenakan denda atau pemotongan uang apa pun. Tunjangan harian dan gaji pokok tetap dicairkan 100%, sedangkan menit telat/pulang cepat tetap tercatat untuk evaluasi kedisiplinan.
                         </p>
                     </div>
                 </div>
@@ -309,7 +309,7 @@ const submit = () => {
                 <!-- Opsi Target Pemotongan Saat Denda Aktif -->
                 <div v-else class="space-y-4">
                     <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Komponen Upah yang Dipotong Saat Terlambat:
+                        Komponen Upah yang Dipotong Saat Telat Masuk / Pulang Cepat:
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -365,14 +365,14 @@ const submit = () => {
                     <!-- Keterangan Alur Sesuai Masa Kerja -->
                     <div v-if="form.late_penalty_target === 'daily_allowance'" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                         <p class="text-xs text-slate-600 leading-relaxed">
-                            <span class="font-bold text-slate-800">Prinsip Pemotongan Tunjangan Harian:</span> Tunjangan harian karyawan (misal: uang makan/transport) yang berbeda sesuai masa kerja di data pegawai otomatis menjadi dasar denda. Karyawan yang telat di hari tersebut tidak menerima uang harian hari itu, sedangkan gaji pokok dan tunjangan lainnya tetap aman.
+                            <span class="font-bold text-slate-800">Prinsip Pemotongan Tunjangan Harian:</span> Denda <strong>telat masuk maupun pulang cepat</strong> tetap dihitung sesuai tarif di Data Karyawan (Flat atau Proporsional per jam), namun nilai potongannya per hari <strong>dibatasi maksimal sebesar Tunjangan Harian hari itu saja</strong> — sehingga sisa tunjangan tetap cair jika denda lebih kecil, dan gaji pokok serta tunjangan lainnya selalu aman 100%.
                         </p>
                     </div>
 
                     <!-- Keterangan Alur Potong Total Slip Gaji -->
                     <div v-else-if="form.late_penalty_target === 'salary_deduction'" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                         <p class="text-xs text-slate-600 leading-relaxed">
-                            <span class="font-bold text-slate-800">Prinsip Pemotongan Slip Gaji:</span> Denda keterlambatan dihitung berdasarkan tarif sanksi (Flat per kejadian atau Prorata per jam) yang diatur pada data masing-masing pegawai, lalu otomatis dipotongkan langsung dari total gaji bersih (Take Home Pay) pada slip gaji.
+                            <span class="font-bold text-slate-800">Prinsip Pemotongan Slip Gaji:</span> Denda <strong>telat masuk maupun pulang cepat</strong> dihitung berdasarkan tarif sanksi (Flat per kejadian atau Proporsional per jam) yang diatur pada data masing-masing pegawai, lalu dipotongkan langsung dari total slip gaji (dibatasi anti-minus harian maksimal sebesar hak hari tersebut).
                         </p>
                     </div>
                 </div>
@@ -455,8 +455,8 @@ const submit = () => {
                                 :disabled="!$can('company_settings', 'edit')"
                                 :error="form.errors.half_day_threshold_percent"
                             />
-                            <p class="text-xs text-slate-500">
-                                Standar HRIS adalah <span class="font-semibold text-slate-700">50%</span>. Jika durasi shift normal 8 jam, karyawan yang bekerja <span class="font-mono font-medium text-emerald-700">&le; {{ (8 * (Number(form.half_day_threshold_percent) || 50) / 100).toFixed(1).replace(/\.0$/, '') }} jam</span> terhitung bekerja 1/2 hari.
+                            <p class="text-xs text-slate-500 leading-relaxed">
+                                Standar HRIS adalah <span class="font-semibold text-slate-700">50%</span> (contoh shift 8 jam = <span class="font-semibold text-slate-700">4 jam</span>). Bekerja pas <span class="font-mono font-medium text-emerald-700">&le; {{ (8 * (Number(form.half_day_threshold_percent) || 50) / 100).toFixed(1).replace(/\.0$/, '') }} jam</span> (&ge; &frac12; shift) masuk kategori <strong>1/2 hari</strong>. Jika bekerja <strong>di bawah &frac12; shift</strong> (&lt; 4 jam), upah harian dan tunjangan hariannya langsung dihitung proporsional (prorata) sesuai jam kerja aktualnya.
                             </p>
                         </div>
 
@@ -527,15 +527,15 @@ const submit = () => {
                             <div class="p-3 bg-white rounded-lg border border-slate-200/70 space-y-1">
                                 <div class="font-bold text-slate-900">Karyawan Bulanan &amp; Mingguan</div>
                                 <p class="leading-relaxed">
-                                    Gaji pokok tetap tercatat penuh, lalu muncul baris <strong>Potongan 1/2 Hari</strong> sebesar <span class="font-mono text-emerald-700 font-medium">0,5 &times; (Gaji Pokok / Hari Kerja)</span>.
-                                    <br><span class="text-slate-500">Contoh: Gaji Mingguan Rp 300.000 &divide; {{ form.weekly_working_days || 6 }} hari = Rp {{ Math.round(300000 / (form.weekly_working_days || 6)).toLocaleString('id-ID') }}/hari &rarr; Potongan 1/2 hari = <strong>Rp {{ Math.round(0.5 * (300000 / (form.weekly_working_days || 6))).toLocaleString('id-ID') }}</strong>.</span>
+                                    Gaji pokok tetap tercatat penuh, lalu muncul baris <strong>Potongan 1/2 Hari</strong> sebesar <span class="font-mono text-emerald-700 font-medium">0,5 &times; (Gaji Pokok / Hari Kerja)</span> dan Tunjangan Harian mengikuti pilihan di atas. Jika bekerja <strong>di bawah &frac12; durasi shift</strong>, upah harian dan tunjangan harian langsung dihitung proporsional sesuai jam kerja aktual, dan sisa upah pokoknya masuk ke baris <strong>Potongan 1/2 Hari</strong> (tanpa Denda Keterlambatan tambahan).
+                                    <br><span class="text-slate-500">Contoh: Shift 8 jam, gaji Rp 80.000/hr + tunj. Rp 40.000/hr, kerja hanya 1 jam &rarr; dibayar 1/8 = <strong>Rp 15.000</strong> (pokok Rp 10.000 + tunj. Rp 5.000; Potongan 1/2 Hari = Rp 70.000).</span>
                                 </p>
                             </div>
                             <div class="p-3 bg-white rounded-lg border border-slate-200/70 space-y-1">
                                 <div class="font-bold text-slate-900">Karyawan Harian</div>
                                 <p class="leading-relaxed">
-                                    Hari kerja 1/2 hari langsung dibayar <strong>0,5 hari</strong> (<span class="font-mono text-emerald-700 font-medium">50% &times; Upah Harian</span>) tanpa membuat baris potongan tambahan.
-                                    <br><span class="text-slate-500">Contoh: Upah harian Rp 100.000 &rarr; masuk 1/2 hari dibayar <strong>Rp 50.000</strong>.</span>
+                                    Hari kerja 1/2 hari dibayar <strong>0,5 hari</strong> (<span class="font-mono text-emerald-700 font-medium">50% &times; Upah Harian</span>) dan Tunjangan Harian mengikuti pilihan di atas. Jika bekerja <strong>di bawah &frac12; durasi shift</strong>, gaji harian dan tunjangan harian langsung dibayar proporsional sesuai rasio jam kerja aktual terhadap durasi shift (tanpa Denda Keterlambatan tambahan).
+                                    <br><span class="text-slate-500">Contoh: Shift 8 jam, upah Rp 80.000/hr + tunj. Rp 40.000/hr, kerja 1 jam &rarr; dibayar 1/8 = <strong>Rp 15.000</strong> (pokok Rp 10.000 + tunj. Rp 5.000).</span>
                                 </p>
                             </div>
                         </div>

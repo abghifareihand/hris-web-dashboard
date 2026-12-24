@@ -115,7 +115,7 @@ const initAccordions = () => {
     if (route().current('owner.management.overtimes.*')) accordions.value.lembur = true;
     if (route().current('owner.finance.reimbursements.*')) accordions.value.klaimBiaya = true;
     if (route().current('owner.finance.loans.*') && !route().current('owner.finance.loans.settings.*')) accordions.value.pinjaman = true;
-    if (route().current('owner.finance.payrolls.*')) accordions.value.penggajian = true;
+    if (route().current('owner.finance.payrolls.*') && !route().current('owner.finance.payrolls.settings.*')) accordions.value.penggajian = true;
     if (route().current('owner.finance.taxes.*')) accordions.value.pajak = true;
     if (route().current('owner.finance.thr.*')) accordions.value.thr = true;
     if (route().current('owner.reports.attendances.*')) accordions.value.laporanKehadiran = true;
@@ -366,7 +366,7 @@ const toggleAccordion = (key) => {
                     type="button"
                     @click="toggleAccordion('penggajian')"
                     class="sidebar-link-light w-full justify-between"
-                    :class="{ 'active-parent': route().current('owner.finance.payrolls.*') }"
+                    :class="{ 'active-parent': route().current('owner.finance.payrolls.*') && !route().current('owner.finance.payrolls.settings.*') }"
                 >
                     <span class="flex items-center gap-3">
                         <svg class="sidebar-icon-light" fill="none" stroke="currentColor" viewBox="0 0 24 24">

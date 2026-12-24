@@ -430,7 +430,7 @@ const getInitials = (name) => {
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pendapatan Kotor</div>
+                        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Penghasilan</div>
                         <div class="text-xl font-bold text-slate-900 truncate mt-0.5">
                             {{ formatCurrency(payroll.items?.reduce((acc, curr) => acc + Number(curr.total_earnings || 0), 0)) }}
                         </div>
@@ -488,7 +488,7 @@ const getInitials = (name) => {
                     :headers="[
                         'Karyawan',
                         'Gaji Pokok',
-                        'Pendapatan',
+                        'Penghasilan',
                         'Potongan',
                         'Gaji Bersih',
                         '',
@@ -555,7 +555,7 @@ const getInitials = (name) => {
                                 {{ formatCurrency(item.basic_salary) }}
                             </td>
 
-                            <!-- Pendapatan (Selain Gaji Pokok) -->
+                            <!-- Penghasilan (Selain Gaji Pokok) -->
                             <td class="px-5 py-4 whitespace-nowrap text-sm">
                                 <span v-if="getAdditionalEarnings(item) > 0" class="font-semibold text-emerald-600">
                                     + {{ formatCurrency(getAdditionalEarnings(item)) }}

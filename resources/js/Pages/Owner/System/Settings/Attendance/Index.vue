@@ -61,7 +61,7 @@ const submit = () => {
         <div>
             <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Pengaturan Absensi</h1>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Konfigurasi batas toleransi keterlambatan, metode verifikasi kamera, serta label evaluasi kedisiplinan karyawan.
+                Konfigurasi batas toleransi telat masuk &amp; pulang cepat, metode verifikasi kamera, serta label evaluasi kedisiplinan karyawan.
             </p>
         </div>
 
@@ -87,16 +87,16 @@ const submit = () => {
                 <div>
                     <h2 class="text-base font-bold text-slate-900">Parameter Aturan Presensi</h2>
                     <p class="text-xs text-slate-500 mt-0.5">
-                        Tentukan kelonggaran batas waktu shift dan mode kamera yang diizinkan untuk clock-in/out.
+                        Tentukan kelonggaran batas waktu shift (telat masuk maupun pulang cepat) dan mode kamera yang diizinkan untuk clock-in/out.
                     </p>
                 </div>
 
                 <!-- Baris 1: Parameter Waktu (Grid 2 Kolom Berdampingan Simetris) -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                    <!-- Toleransi Keterlambatan -->
+                    <!-- Toleransi Telat Masuk & Pulang Cepat -->
                     <div class="space-y-2">
                         <label class="block text-sm font-semibold text-slate-700">
-                            Toleransi Keterlambatan <span class="text-rose-500">*</span>
+                            Toleransi Telat Masuk &amp; Pulang Cepat <span class="text-rose-500">*</span>
                         </label>
                         <Input
                             v-model="form.late_tolerance_minutes"
@@ -114,10 +114,10 @@ const submit = () => {
                                 <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                Kompensasi Keterlambatan
+                                Kompensasi Telat Masuk &amp; Pulang Cepat
                             </div>
                             <p>
-                                Karyawan yang melakukan clock-in dalam rentang waktu toleransi setelah jam shift dimulai tidak akan dihitung sebagai terlambat.
+                                Karyawan yang melakukan <strong>clock-in</strong> setelah jam shift dimulai maupun <strong>clock-out</strong> sebelum jam shift berakhir masih dalam rentang waktu toleransi ini tidak akan dihitung sebagai telat masuk atau pulang cepat.
                             </p>
                         </div>
                     </div>

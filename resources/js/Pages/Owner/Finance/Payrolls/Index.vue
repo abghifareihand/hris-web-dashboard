@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { Head, Link, useForm, router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import Button from '@/Components/UI/Button.vue'
@@ -118,56 +118,155 @@ const formatDate = (dateStr) => {
 // Generate Modal State
 const showGenerateModal = ref(false)
 
-const padZero = (n) => String(n).padStart(2, '0')
-
-const getDefaultDates = () => {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = now.getMonth() // 0-indexed (9 untuk Oktober)
-
-    // Tanggal 1 bulan berjalan
-    const startDate = new Date(year, month, 1)
-    const start = `${startDate.getFullYear()}-${padZero(startDate.getMonth() + 1)}-${padZero(startDate.getDate())}`
-
-    // Tanggal terakhir bulan berjalan
-    const endDate = new Date(year, month + 1, 0)
-    const end = `${endDate.getFullYear()}-${padZero(endDate.getMonth() + 1)}-${padZero(endDate.getDate())}`
-
-    return { start, end }
-}
-
-const defaultDates = getDefaultDates()
-
 const generateForm = useForm({
-    start_date: defaultDates.start,
-    end_date: defaultDates.end,
-    payroll_cycle: 'all',
+    start_date: '',
+    end_date: '',
+    payroll_cycle: '',
     branch_id: '',
     division_id: '',
 })
 
 const openGenerateModal = () => {
-    const dates = getDefaultDates()
-    generateForm.start_date = dates.start
-    generateForm.end_date = dates.end
-    generateForm.payroll_cycle = 'all'
-    generateForm.branch_id = ''
-    generateForm.division_id = ''
+    generateForm.reset()
     generateForm.clearErrors()
+    openAttendanceWarning.value = { count: 0, items: [] }
     showGenerateModal.value = true
 }
 
+const openAttendanceWarning = ref({ count: 0, items: [] })
+const isCheckingOpenAttendances = ref(false)
+let openAttendanceAbortController = null
+
+const fetchOpenAttendances = async () => {
+    if (
+        !showGenerateModal.value ||
+        !generateForm.payroll_cycle ||
+        !generateForm.start_date ||
+        !generateForm.end_date ||
+        generateForm.end_date < generateForm.start_date
+    ) {
+        openAttendanceWarning.value = { count: 0, items: [] }
+        return
+    }
+
+    if (openAttendanceAbortController) {
+        openAttendanceAbortController.abort()
+    }
+    openAttendanceAbortController = new AbortController()
+    isCheckingOpenAttendances.value = true
+
+    try {
+        const params = new URLSearchParams({
+            payroll_cycle: generateForm.payroll_cycle,
+            start_date: generateForm.start_date,
+            end_date: generateForm.end_date,
+        })
+        if (generateForm.branch_id) params.set('branch_id', generateForm.branch_id)
+        if (generateForm.division_id) params.set('division_id', generateForm.division_id)
+
+        const openAttendancesUrl = typeof route === 'function' && route().has('owner.finance.payrolls.open-attendances')
+            ? route('owner.finance.payrolls.open-attendances')
+            : '/finance/payrolls/open-attendances'
+
+        const res = await fetch(`${openAttendancesUrl}?${params.toString()}`, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            signal: openAttendanceAbortController.signal,
+        })
+        if (!res.ok) return
+        const data = await res.json()
+        openAttendanceWarning.value = {
+            count: Number(data.count || 0),
+            items: Array.isArray(data.items) ? data.items : [],
+        }
+    } catch (err) {
+        if (err?.name !== 'AbortError') {
+            openAttendanceWarning.value = { count: 0, items: [] }
+        }
+    } finally {
+        isCheckingOpenAttendances.value = false
+    }
+}
+
+watch(
+    () => [
+        showGenerateModal.value,
+        generateForm.payroll_cycle,
+        generateForm.branch_id,
+        generateForm.division_id,
+        generateForm.start_date,
+        generateForm.end_date,
+    ],
+    () => {
+        fetchOpenAttendances()
+    }
+)
+
 const payrollCycleOptions = [
-    { value: 'all', label: 'Semua Siklus (Bulanan, Mingguan, Harian)' },
     { value: 'monthly', label: 'Bulanan' },
     { value: 'weekly', label: 'Mingguan' },
     { value: 'daily', label: 'Harian' },
 ]
 
+const onGenerateCycleChange = (cycle) => {
+    generateForm.payroll_cycle = cycle
+    // Reset tanggal saat ganti siklus agar rentang tanggal lama tidak terbawa ke siklus lain
+    generateForm.start_date = ''
+    generateForm.end_date = ''
+    generateForm.clearErrors('payroll_cycle', 'start_date', 'end_date')
+}
+
+const onGenerateStartDateChange = (val) => {
+    generateForm.start_date = val
+    if (val && generateForm.end_date && generateForm.end_date < val) {
+        generateForm.end_date = ''
+    }
+    generateForm.clearErrors('start_date', 'end_date')
+}
+
+const attendanceReportUrl = computed(() => {
+    return typeof route === 'function' && route().has('owner.reports.attendances.index')
+        ? route('owner.reports.attendances.index')
+        : '/reports/attendances'
+})
+
+const selectedCycleHint = computed(() => {
+    if (generateForm.payroll_cycle === 'monthly') {
+        return 'Pilih rentang 1 periode bulanan (mis. tgl 1 s/d akhir bulan atau periode cut-off bulanan).'
+    }
+    if (generateForm.payroll_cycle === 'weekly') {
+        return 'Pilih rentang 1 minggu kerja (umumnya 6–7 hari).'
+    }
+    if (generateForm.payroll_cycle === 'daily') {
+        return 'Pilih 1 hari atau rentang hari kerja harian yang ingin dibayarkan.'
+    }
+    return 'Pilih siklus penggajian terlebih dahulu sebelum mengisi tanggal periode.'
+})
+
+const selectedPeriodDays = computed(() => {
+    if (!generateForm.start_date || !generateForm.end_date) return 0
+    const start = new Date(`${generateForm.start_date}T00:00:00`)
+    const end = new Date(`${generateForm.end_date}T00:00:00`)
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0
+    return Math.floor((end - start) / 86400000) + 1
+})
+
+const showWeeklyLengthWarning = computed(() => {
+    return generateForm.payroll_cycle === 'weekly' && selectedPeriodDays.value > 7
+})
+
+const canSubmitGenerate = computed(() => {
+    return Boolean(
+        generateForm.payroll_cycle &&
+        generateForm.start_date &&
+        generateForm.end_date &&
+        generateForm.end_date >= generateForm.start_date
+    )
+})
+
 const filteredMissingSalary = computed(() => {
-    if (!props.readiness?.missing_salary_employees) return []
+    if (!generateForm.payroll_cycle || !props.readiness?.missing_salary_employees) return []
     return props.readiness.missing_salary_employees.filter(emp => {
-        if (generateForm.payroll_cycle && generateForm.payroll_cycle !== 'all' && emp.payroll_cycle && emp.payroll_cycle !== generateForm.payroll_cycle) return false
+        if (emp.payroll_cycle && emp.payroll_cycle !== generateForm.payroll_cycle) return false
         if (generateForm.branch_id && emp.branch_id != generateForm.branch_id) return false
         if (generateForm.division_id && emp.division_id != generateForm.division_id) return false
         return true
@@ -386,12 +485,25 @@ const formatCurrency = (val) => {
                 <template v-if="payrolls.data && payrolls.data.length > 0">
                     <tr v-for="payroll in payrolls.data" :key="payroll.id" class="hover:bg-slate-50/70 transition">
                         <td class="px-5 py-4 whitespace-nowrap">
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-mono font-bold text-xs tracking-wider">
-                                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                {{ payroll.code }}
-                            </span>
+                            <div class="flex flex-col items-start gap-1">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-mono font-bold text-xs tracking-wider">
+                                    <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    {{ payroll.code }}
+                                </span>
+                                <span
+                                    v-if="payroll.payroll_cycle"
+                                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border"
+                                    :class="payroll.payroll_cycle === 'weekly'
+                                        ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                        : (payroll.payroll_cycle === 'daily'
+                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200')"
+                                >
+                                    {{ payroll.payroll_cycle === 'weekly' ? 'Mingguan' : (payroll.payroll_cycle === 'daily' ? 'Harian' : 'Bulanan') }}
+                                </span>
+                            </div>
                         </td>
                         <td class="px-5 py-4 whitespace-nowrap">
                             <div class="text-slate-700 text-sm">
@@ -517,12 +629,20 @@ const formatCurrency = (val) => {
         >
             <form @submit.prevent="submitGenerate" class="space-y-4">
                 <!-- 1. Siklus Penggajian -->
-                <Select
-                    label="Siklus Penggajian"
-                    v-model="generateForm.payroll_cycle"
-                    :options="payrollCycleOptions"
-                    placeholder="Pilih Siklus Penggajian"
-                />
+                <div class="space-y-1.5">
+                    <Select
+                        label="Siklus Penggajian"
+                        :model-value="generateForm.payroll_cycle"
+                        :options="payrollCycleOptions"
+                        :required="true"
+                        :error="generateForm.errors.payroll_cycle"
+                        placeholder="Pilih Siklus Penggajian"
+                        @update:model-value="onGenerateCycleChange"
+                    />
+                    <p class="text-[11px] text-slate-500 leading-snug">
+                        {{ selectedCycleHint }}
+                    </p>
+                </div>
 
                 <!-- 2. Pilih Cabang -->
                 <Select
@@ -545,10 +665,12 @@ const formatCurrency = (val) => {
                 <!-- 4. Periode Awal -->
                 <DatePicker
                     label="Periode Awal"
-                    v-model="generateForm.start_date"
+                    :model-value="generateForm.start_date"
                     :required="true"
+                    :disabled="!generateForm.payroll_cycle"
                     :error="generateForm.errors.start_date"
-                    placeholder="Pilih Tanggal Awal Periode"
+                    :placeholder="generateForm.payroll_cycle ? 'Pilih Tanggal Awal Periode' : 'Pilih siklus dulu'"
+                    @update:model-value="onGenerateStartDateChange"
                 />
 
                 <!-- 5. Periode Akhir -->
@@ -556,11 +678,61 @@ const formatCurrency = (val) => {
                     label="Periode Akhir"
                     v-model="generateForm.end_date"
                     :required="true"
+                    :disabled="!generateForm.payroll_cycle"
+                    :min="generateForm.start_date || ''"
                     :error="generateForm.errors.end_date"
-                    placeholder="Pilih Tanggal Akhir Cut-Off"
+                    :placeholder="generateForm.payroll_cycle ? 'Pilih Tanggal Akhir Cut-Off' : 'Pilih siklus dulu'"
                 />
 
-                <!-- Employee Readiness Indicator -->
+                <!-- Peringatan Rentang Tanggal Tidak Wajar Untuk Mingguan -->
+                <div v-if="showWeeklyLengthWarning" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200/90 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed">
+                    <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <span>
+                        Rentang periode yang dipilih adalah <strong>{{ selectedPeriodDays }} hari</strong> (lebih dari 1 minggu). Pastikan tanggal sudah sesuai untuk siklus <strong>Mingguan</strong>.
+                    </span>
+                </div>
+
+                <!-- Peringatan Absensi Belum Clock-Out -->
+                <div v-if="openAttendanceWarning.count > 0" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200/90 flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div class="text-xs flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-bold text-amber-900">
+                                {{ openAttendanceWarning.count }} Absensi Belum Absen Pulang
+                            </div>
+                            <Link
+                                :href="attendanceReportUrl"
+                                class="text-[11px] font-semibold text-amber-800 hover:text-amber-950 underline shrink-0"
+                            >
+                                Cek Absensi &rarr;
+                            </Link>
+                        </div>
+                        <p class="text-amber-800 mt-1 leading-relaxed">
+                            Absensi berikut belum memiliki jam pulang dan sementara dihitung <strong>hadir penuh</strong> jika langsung di-generate:
+                        </p>
+                        <div class="mt-2 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                            <span
+                                v-for="att in openAttendanceWarning.items"
+                                :key="att.id"
+                                class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-medium text-[11px] border border-amber-200/80"
+                            >
+                                {{ att.employee_name }} ({{ att.date_formatted }})
+                            </span>
+                            <span v-if="openAttendanceWarning.count > openAttendanceWarning.items.length" class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100/70 text-amber-800 text-[11px]">
+                                +{{ openAttendanceWarning.count - openAttendanceWarning.items.length }} lainnya
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Employee Readiness Indicator (Tampil setelah siklus dipilih) -->
+                <template v-if="generateForm.payroll_cycle">
                 <div v-if="filteredMissingSalary.length > 0" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200/90 flex items-start gap-3">
                     <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -613,6 +785,7 @@ const formatCurrency = (val) => {
                         </p>
                     </div>
                 </div>
+                </template>
 
                 <div class="p-3.5 rounded-xl bg-primary-50 border border-primary-100 flex items-start gap-3">
                     <svg class="w-5 h-5 text-primary-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -641,7 +814,7 @@ const formatCurrency = (val) => {
 
                 <div class="flex items-center justify-end gap-3 pt-3 border-t border-secondary-200">
                     <Button variant="ghost" type="button" @click="showGenerateModal = false">Batal</Button>
-                    <Button variant="primary" type="submit" :disabled="generateForm.processing">
+                    <Button variant="primary" type="submit" :disabled="generateForm.processing || !canSubmitGenerate">
                         {{ generateForm.processing ? 'Menghitung Penggajian...' : (filteredMissingSalary.length > 0 ? 'Tetap Generate Penggajian' : 'Generate Penggajian') }}
                     </Button>
                 </div>

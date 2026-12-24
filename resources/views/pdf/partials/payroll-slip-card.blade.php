@@ -19,9 +19,24 @@
 
     $att = $attendanceSummaries[$item->employee_id] ?? null;
     $presentDays = $att['present'] ?? ($cycle === 'weekly' ? 6 : 25);
+    $halfDayCount = $att['half_day_count'] ?? (int) ($item->half_day_count ?? 0);
+    $standardHalfDays = $att['standard_half_day_count'] ?? 0;
+    $subHalfDays = $att['sub_half_day_count'] ?? 0;
+    $totalHalfDays = ($standardHalfDays + $subHalfDays) > 0 ? ($standardHalfDays + $subHalfDays) : $halfDayCount;
+    $fullDays = max(0, $presentDays - $totalHalfDays);
+
+    if ($totalHalfDays === 1) {
+        $absenKerjaText = $fullDays > 0 ? "{$fullDays} + 1/2 HARI" : '1/2 HARI';
+    } elseif ($totalHalfDays > 1) {
+        $absenKerjaText = $fullDays > 0 ? "{$fullDays} + {$totalHalfDays}x 1/2 HARI" : "{$totalHalfDays}x 1/2 HARI";
+    } else {
+        $absenKerjaText = "{$presentDays} HARI";
+    }
+
     $lateCount = $att['late'] ?? 0;
-    $earlyCount = $att['early_leaving'] ?? 0;
-    $lateTimes = $lateCount > 0 ? ($lateCount . ' KALI') : '-';
+    $earlyCount = $att['early_leaving_days'] ?? $att['early_leaving'] ?? 0;
+    $lateLabelVal = $lateCount > 0 ? "{$lateCount}x" : '-';
+    $earlyLabelVal = $earlyCount > 0 ? "{$earlyCount}x" : '-';
     $divJab = ($emp->division?->name ?? '-') . ' / ' . ($emp->position?->name ?? '-');
 
     // Collect Earnings (> 0 only, except basic salary)
@@ -49,13 +64,26 @@
     // Collect Deductions (> 0 only)
     $deductions = [];
     if (($item->late_penalty_amount ?? 0) > 0) {
-        $deductions[] = ['label' => 'Denda Keterlambatan', 'amount' => $item->late_penalty_amount];
+        $latePenaltyLabel = ($lateCount > 0 && $earlyCount > 0)
+            ? 'Denda Telat & Plg Cepat'
+            : ($earlyCount > 0 ? 'Denda Pulang Cepat' : 'Denda Telat Masuk');
+        $deductions[] = ['label' => $latePenaltyLabel, 'amount' => $item->late_penalty_amount];
     }
     if (($item->alpha_penalty_amount ?? 0) > 0) {
         $deductions[] = ['label' => 'Potongan Alpha', 'amount' => $item->alpha_penalty_amount];
     }
-    if (($item->half_day_deduction_amount ?? 0) > 0) {
-        $deductions[] = ['label' => 'Potongan 1/2 Hari', 'amount' => $item->half_day_deduction_amount];
+    $halfDayAmount = (int) ($item->half_day_deduction_amount ?? 0);
+    if ($halfDayAmount > 0) {
+        $wageHalfDed = (int) ($att['half_day_wage_deduction'] ?? $halfDayAmount);
+        $allowHalfDed = (int) ($att['half_day_allowance_deduction'] ?? 0);
+        if ($allowHalfDed > 0) {
+            if ($wageHalfDed > 0) {
+                $deductions[] = ['label' => 'Potongan Gaji 1/2 Hari', 'amount' => $wageHalfDed];
+            }
+            $deductions[] = ['label' => 'Potongan Tunj 1/2 Hari', 'amount' => $allowHalfDed];
+        } else {
+            $deductions[] = ['label' => 'Potongan 1/2 Hari', 'amount' => $halfDayAmount];
+        }
     }
     if ($bpjsTkTotal > 0) {
         $deductions[] = ['label' => 'BPJS TK', 'amount' => $bpjsTkTotal];
@@ -107,7 +135,7 @@
                 DIV/JAB : {{ strtoupper($divJab) }}
             </td>
             <td colspan="2" class="meta-cell-right">
-                TELAT : {{ $lateTimes }}
+                TELAT MASUK : {{ $lateLabelVal }}<br>PULANG CEPAT : {{ $earlyLabelVal }}
             </td>
         </tr>
         <tr>
@@ -115,7 +143,7 @@
                 PERIODE : {{ $periodText }}
             </td>
             <td colspan="2" class="meta-cell-right">
-                ABSEN KERJA : {{ $presentDays }} HARI
+                ABSEN KERJA : {{ $absenKerjaText }}
             </td>
         </tr>
 

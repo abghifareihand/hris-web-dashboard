@@ -137,6 +137,37 @@ const yearOptions = computed(() => {
     return list;
 });
 
+// Normalize min/max bounds to YYYY-MM-DD so any accepted input format compares consistently
+const minDateString = computed(() => {
+    const d = parseDate(props.min);
+    return d ? formatDateString(d) : "";
+});
+
+const maxDateString = computed(() => {
+    const d = parseDate(props.max);
+    return d ? formatDateString(d) : "";
+});
+
+const isDateDisabled = (dateString) => {
+    if (minDateString.value && dateString < minDateString.value) return true;
+    if (maxDateString.value && dateString > maxDateString.value) return true;
+    return false;
+};
+
+const isTodayDisabled = computed(() => isDateDisabled(formatDateString(new Date())));
+
+const buildDayObj = (dateObj, isCurrentMonth) => {
+    const dateString = formatDateString(dateObj);
+    return {
+        day: dateObj.getDate(),
+        dateString,
+        isCurrentMonth,
+        isToday: isToday(dateObj),
+        isSelected: dateString === props.modelValue,
+        isDisabled: isDateDisabled(dateString),
+    };
+};
+
 // Generate 42 days grid for calendar
 const calendarDays = computed(() => {
     const year = viewYear.value;
@@ -151,39 +182,18 @@ const calendarDays = computed(() => {
     // Previous month filler days
     for (let i = firstDayIndex - 1; i >= 0; i--) {
         const d = daysInPrevMonth - i;
-        const prevMonthDate = new Date(year, month - 1, d);
-        days.push({
-            day: d,
-            dateString: formatDateString(prevMonthDate),
-            isCurrentMonth: false,
-            isToday: isToday(prevMonthDate),
-            isSelected: isSelected(prevMonthDate),
-        });
+        days.push(buildDayObj(new Date(year, month - 1, d), false));
     }
 
     // Current month days
     for (let d = 1; d <= daysInCurrentMonth; d++) {
-        const curDate = new Date(year, month, d);
-        days.push({
-            day: d,
-            dateString: formatDateString(curDate),
-            isCurrentMonth: true,
-            isToday: isToday(curDate),
-            isSelected: isSelected(curDate),
-        });
+        days.push(buildDayObj(new Date(year, month, d), true));
     }
 
     // Next month filler days (total 42 slots for steady 6 rows)
     const remaining = 42 - days.length;
     for (let d = 1; d <= remaining; d++) {
-        const nextMonthDate = new Date(year, month + 1, d);
-        days.push({
-            day: d,
-            dateString: formatDateString(nextMonthDate),
-            isCurrentMonth: false,
-            isToday: isToday(nextMonthDate),
-            isSelected: isSelected(nextMonthDate),
-        });
+        days.push(buildDayObj(new Date(year, month + 1, d), false));
     }
 
     return days;
@@ -278,6 +288,7 @@ const nextMonth = () => {
 };
 
 const selectDay = (dayObj) => {
+    if (dayObj.isDisabled) return;
     emit("update:modelValue", dayObj.dateString);
     emit("change", dayObj.dateString);
     close();
@@ -286,6 +297,7 @@ const selectDay = (dayObj) => {
 const setToday = () => {
     const today = new Date();
     const formatted = formatDateString(today);
+    if (isDateDisabled(formatted)) return;
     viewYear.value = today.getFullYear();
     viewMonth.value = today.getMonth();
     emit("update:modelValue", formatted);
@@ -369,7 +381,7 @@ const handleResize = () => {
 const toggleOpen = () => {
     if (props.disabled) return;
     if (!isOpen.value) {
-        const d = parseDate(props.modelValue);
+        const d = parseDate(props.modelValue) || parseDate(props.min);
         if (d) {
             viewYear.value = d.getFullYear();
             viewMonth.value = d.getMonth();
@@ -666,16 +678,19 @@ onBeforeUnmount(() => {
                         v-for="(dayObj, index) in calendarDays"
                         :key="index"
                         type="button"
+                        :disabled="dayObj.isDisabled"
                         @click="selectDay(dayObj)"
                         :class="[
                             'h-8 w-8 mx-auto text-xs flex items-center justify-center rounded-lg transition-all',
-                            dayObj.isSelected
-                                ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold shadow-xs'
-                                : dayObj.isToday
-                                  ? 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300'
-                                  : dayObj.isCurrentMonth
-                                    ? 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium'
-                                    : 'text-slate-300 hover:bg-slate-50 hover:text-slate-500',
+                            dayObj.isDisabled
+                                ? 'text-slate-300 opacity-40 cursor-not-allowed'
+                                : dayObj.isSelected
+                                  ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-bold shadow-xs'
+                                  : dayObj.isToday
+                                    ? 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300'
+                                    : dayObj.isCurrentMonth
+                                      ? 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-medium'
+                                      : 'text-slate-300 hover:bg-slate-50 hover:text-slate-500',
                         ]"
                     >
                         {{ dayObj.day }}
@@ -686,8 +701,14 @@ onBeforeUnmount(() => {
                 <div class="pt-2 flex items-center justify-between text-xs">
                     <button
                         type="button"
+                        :disabled="isTodayDisabled"
                         @click="setToday"
-                        class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline px-1 py-0.5"
+                        :class="[
+                            'px-1 py-0.5 font-semibold',
+                            isTodayDisabled
+                                ? 'text-slate-300 cursor-not-allowed'
+                                : 'text-emerald-600 hover:text-emerald-700 hover:underline',
+                        ]"
                     >
                         Hari Ini
                     </button>

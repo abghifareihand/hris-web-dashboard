@@ -264,7 +264,7 @@ class PresenceController extends Controller
         $tz = $this->getTimezone($employee);
         $today = Carbon::today($tz)->format('Y-m-d');
         $division = $employee->division;
-        $schedule = WorkSchedule::with('shift')->where('employee_id', $employee->id)->where('date', $today)->first();
+        $schedule = WorkSchedule::with('shift')->where('employee_id', $employee->id)->whereDate('date', $today)->first();
 
         $candidateBranches = collect();
 
@@ -352,7 +352,7 @@ class PresenceController extends Controller
         $setting = AttendanceSetting::where('company_id', $employee->company_id)->first();
 
         // 0. Cek Cuti & Alpha
-        $attendance = Attendance::where('employee_id', $employee->id)->where('date', $today)->first();
+        $attendance = Attendance::where('employee_id', $employee->id)->whereDate('date', $today)->first();
 
         $activeLeave = LeaveRequest::with('leaveCategory')
             ->where('employee_id', $employee->id)
@@ -383,7 +383,7 @@ class PresenceController extends Controller
         }
         
         // 1. Validasi Jadwal
-        $schedule = WorkSchedule::with('shift')->where('employee_id', $employee->id)->where('date', $today)->first();
+        $schedule = WorkSchedule::with('shift')->where('employee_id', $employee->id)->whereDate('date', $today)->first();
         
         if (!$schedule) {
             return response()->json(['status' => false, 'message' => 'Anda belum memiliki jadwal untuk hari ini.'], 400);
@@ -437,7 +437,7 @@ class PresenceController extends Controller
         $photoPath = $request->file('photo')->store('attendances', 'public');
 
         // Cek existing attendance
-        $attendance = Attendance::where('employee_id', $employee->id)->where('date', $today)->first();
+        $attendance = Attendance::where('employee_id', $employee->id)->whereDate('date', $today)->first();
 
         if (!$attendance || !$attendance->clock_in_time) {
             // CLOCK IN
@@ -472,17 +472,7 @@ class PresenceController extends Controller
 
                 if ($now->greaterThan($shiftClockIn)) {
                     $diffMins = (int) $shiftClockIn->diffInMinutes($now);
-                    
-                    // Cek toleransi keterlambatan dari pengaturan perusahaan
-                    $tolerance = $setting ? (int) $setting->late_tolerance_minutes : 10;
-
-                    // Memaafkan 100% jika masih dalam batas toleransi
-                    if ($diffMins > $tolerance) {
-                        // Keterlambatan maksimal tidak boleh melebihi durasi shift
-                        $lateMinutes = min($diffMins, $shiftDurationMinutes);
-                    } else {
-                        $lateMinutes = 0;
-                    }
+                    $lateMinutes = $this->applyToleranceMinutes($diffMins, $shiftDurationMinutes, $setting);
                 }
             }
 
@@ -546,9 +536,10 @@ class PresenceController extends Controller
 
                 $shiftDurationMinutes = (int) $shiftClockIn->diffInMinutes($shiftClockOut);
 
-                // Cek Pulang Cepat jika checkout sebelum shift selesai
+                // Cek Pulang Cepat jika checkout sebelum shift selesai (ikuti toleransi presensi perusahaan)
                 if ($now->lessThan($shiftClockOut)) {
-                    $earlyLeavingMinutes = (int) $now->diffInMinutes($shiftClockOut);
+                    $earlyDiffMins = (int) $now->diffInMinutes($shiftClockOut);
+                    $earlyLeavingMinutes = $this->applyToleranceMinutes($earlyDiffMins, $shiftDurationMinutes, $setting);
                 }
 
                 // 1. Batasi Jam Masuk Efektif: Masuk kepagian tetap dihitung mulai jam shift
@@ -657,6 +648,18 @@ class PresenceController extends Controller
         $distance = $earthRadius * $c;
 
         return $distance;
+    }
+
+    /**
+     * Forgive late arrival or early leaving within company tolerance minutes, capped at shift duration.
+     */
+    private function applyToleranceMinutes(int $diffMinutes, int $shiftDurationMinutes, ?AttendanceSetting $setting): int
+    {
+        $tolerance = $setting ? (int) $setting->late_tolerance_minutes : 10;
+
+        return $diffMinutes > $tolerance
+            ? min($diffMinutes, $shiftDurationMinutes)
+            : 0;
     }
 
     /**

@@ -334,6 +334,8 @@ class WebRbacTest extends TestCase
             'payroll_cycle' => 'weekly',
             'basic_salary' => 600000,
             'daily_allowance' => 25000,
+            'late_penalty_type' => 'flat',
+            'late_penalty_nominal' => 30000,
             'taxable' => false,
         ]);
 
